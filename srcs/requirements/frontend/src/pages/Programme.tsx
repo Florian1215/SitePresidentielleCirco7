@@ -55,9 +55,23 @@ function Chapter({ chapter, n }: { chapter: LivreChapter; n: number }) {
           ))}
         </ul>
       )}
-      <details>
-        <summary className="w-fit cursor-pointer font-bold text-violet hover:underline">
+      <details className="group">
+        <summary className="flex w-fit cursor-pointer list-none items-center gap-2 font-bold text-violet hover:underline [&::-webkit-details-marker]:hidden">
           {i18n.f(t.seeDetail, { n: count })}
+          {/* Triangle aux coins arrondis : vers la droite fermé, vers le bas ouvert */}
+          <svg
+            viewBox="0 0 12 12"
+            aria-hidden="true"
+            className="h-3 w-3 shrink-0 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none"
+          >
+            <path
+              d="M3.5 2.2 9.3 5.4a.7.7 0 0 1 0 1.2L3.5 9.8a.7.7 0 0 1-1-.6V2.8a.7.7 0 0 1 1-.6Z"
+              fill="currentColor"
+              stroke="currentColor"
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+            />
+          </svg>
         </summary>
         <div className="mt-5 grid gap-7">
           {chapter.sections.map((s) => (
