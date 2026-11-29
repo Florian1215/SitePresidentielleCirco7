@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 from .models import ArticleImage
 
 MAX_SIDE = 1800  # px : largement suffisant pour une colonne de texte
-MAX_BYTES = 10 * 1024 * 1024
+MAX_BYTES = 30 * 1024 * 1024  # photos de téléphone ; même limite dans nginx (client_max_body_size)
 
 
 class CanWriteArticles(BasePermission):
@@ -32,7 +32,7 @@ class UploadSerializer(serializers.Serializer):
 
     def validate_image(self, value):
         if value.size > MAX_BYTES:
-            raise serializers.ValidationError("Image trop lourde (10 Mo maximum).")
+            raise serializers.ValidationError("Image trop lourde (30 Mo maximum).")
         return value
 
 

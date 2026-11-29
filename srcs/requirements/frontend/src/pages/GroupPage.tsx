@@ -894,7 +894,7 @@ function PhotosEditor({ group, onSaved }: { group: ActionGroupDetail; onSaved: (
         <h2 className="m-0 text-[20px] text-violet">Photos du groupe</h2>
         <div className="flex flex-wrap items-end gap-3">
           <div className="field m-0 min-w-[220px] flex-1">
-            <label htmlFor="group-photo-files">Photos (JPEG, PNG… 10 Mo maximum chacune)</label>
+            <label htmlFor="group-photo-files">Photos (JPEG, PNG… 30 Mo maximum chacune)</label>
             <input
               id="group-photo-files"
               ref={input}
@@ -1079,7 +1079,7 @@ function ImageEditor({
           )}
         </span>
         <div className="field m-0 min-w-[220px] flex-1">
-          <label htmlFor={`group-${field}-file`}>{current ? text.replace : text.add} (10 Mo maximum)</label>
+          <label htmlFor={`group-${field}-file`}>{current ? text.replace : text.add} (30 Mo maximum)</label>
           <input
             id={`group-${field}-file`}
             ref={input}
