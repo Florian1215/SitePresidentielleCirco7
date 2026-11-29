@@ -372,15 +372,18 @@ function PhotoDialog({ photo, onClose, closeLabel }: { photo: GroupPhoto | null;
       className="m-auto max-h-[92vh] max-w-[min(1100px,94vw)] overflow-hidden rounded-site border-0 bg-noir p-0 backdrop:bg-noir/80"
     >
       {photo && (
-        <figure className="relative m-0">
+        <figure className="m-0">
           <button
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
             title={closeLabel}
-            className="absolute top-2 right-2 grid h-10 w-10 cursor-pointer place-items-center rounded-full border-0 bg-noir/60 p-0 text-[28px] leading-none text-creme hover:bg-noir/85"
+            className="fixed top-4 right-4 z-10 grid h-11 w-11 cursor-pointer place-items-center rounded-full border-0 bg-creme/20 p-0 text-creme hover:bg-creme/35"
           >
-            ×
+            {/* Croix en SVG : parfaitement centrée dans le rond (le caractère « × » est décalé selon la police) */}
+            <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4">
+              <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
           </button>
           <img src={photo.url} alt={photo.caption} className="block max-h-[82vh] w-auto max-w-full" />
           {photo.caption && <figcaption className="px-4 py-3 text-creme">{photo.caption}</figcaption>}
