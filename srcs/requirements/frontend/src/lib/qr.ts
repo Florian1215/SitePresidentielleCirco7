@@ -15,8 +15,11 @@ export const fileSlug = (s: string, fallback = 'qr') =>
 export type QrOptions = { style: 'classic'; fg: string; bg: string | null } | { style: 'sticker'; logo?: string | null };
 export type QrStyle = QrOptions['style'];
 
-/** Logo du sticker quand il n'y a pas de logo de groupe d'action. */
-export const DEFAULT_QR_LOGO = '/brand/circo7-logo-transparent.png';
+/**
+ * Logo du sticker quand il n'y a pas de logo de groupe d'action : visuel carré Circo7, sur le violet du site
+ * (avec ses marges), posé en pleine largeur en haut de la carte.
+ */
+export const DEFAULT_QR_LOGO = '/brand/circo7-sticker.jpg';
 
 export const VIOLET = '#4c0297';
 /** Marge autour du QR code, en modules (la norme en demande 4 ; 2 suffisent aux lecteurs actuels). */
@@ -95,16 +98,26 @@ export async function renderQr(url: string, opts: QrOptions): Promise<HTMLCanvas
   ctx.fill();
 
   let img: HTMLImageElement;
+  let isDefault = !logo || logo === DEFAULT_QR_LOGO;
   try {
     img = await loadImage(logo || DEFAULT_QR_LOGO);
   } catch {
     img = await loadImage(DEFAULT_QR_LOGO);
+    isDefault = true;
   }
-  // Logo entier, centré dans sa zone (sans le déformer)
-  const scale = Math.min(LOGO / img.naturalWidth, LOGO / img.naturalHeight);
-  const lw = img.naturalWidth * scale;
-  const lh = img.naturalHeight * scale;
-  ctx.drawImage(img, (W - lw) / 2, LOGO_PAD + (LOGO - lh) / 2, lw, lh);
+  if (isDefault) {
+    // Visuel Circo7 : déjà sur fond violet avec ses marges, en pleine largeur, coupé aux coins arrondis de la carte
+    ctx.save();
+    ctx.clip();
+    ctx.drawImage(img, 0, 0, W, W);
+    ctx.restore();
+  } else {
+    // Logo de groupe entier, centré dans sa zone (sans le déformer)
+    const scale = Math.min(LOGO / img.naturalWidth, LOGO / img.naturalHeight);
+    const lw = img.naturalWidth * scale;
+    const lh = img.naturalHeight * scale;
+    ctx.drawImage(img, (W - lw) / 2, LOGO_PAD + (LOGO - lh) / 2, lw, lh);
+  }
 
   drawModules(ctx, m, PAD, LOGO_PAD + LOGO, QR, '#ffffff');
   return el;
