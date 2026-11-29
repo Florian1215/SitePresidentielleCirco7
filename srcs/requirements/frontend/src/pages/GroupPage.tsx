@@ -372,14 +372,18 @@ function PhotoDialog({ photo, onClose, closeLabel }: { photo: GroupPhoto | null;
       className="m-auto max-h-[92vh] max-w-[min(1100px,94vw)] overflow-hidden rounded-site border-0 bg-noir p-0 backdrop:bg-noir/80"
     >
       {photo && (
-        <figure className="m-0">
+        <figure className="relative m-0">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={closeLabel}
+            title={closeLabel}
+            className="absolute top-2 right-2 grid h-10 w-10 cursor-pointer place-items-center rounded-full border-0 bg-noir/60 p-0 text-[28px] leading-none text-creme hover:bg-noir/85"
+          >
+            ×
+          </button>
           <img src={photo.url} alt={photo.caption} className="block max-h-[82vh] w-auto max-w-full" />
-          <figcaption className="flex items-center justify-between gap-4 px-4 py-3 text-creme">
-            <span>{photo.caption}</span>
-            <button type="button" className="btn btn-creme btn-sm" onClick={onClose}>
-              {closeLabel}
-            </button>
-          </figcaption>
+          {photo.caption && <figcaption className="px-4 py-3 text-creme">{photo.caption}</figcaption>}
         </figure>
       )}
     </dialog>
