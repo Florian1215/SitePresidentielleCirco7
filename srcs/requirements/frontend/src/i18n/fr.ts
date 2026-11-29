@@ -97,12 +97,16 @@ export const fr = {
   },
 
   programme: {
-    eyebrow: "Fidèle à L'Avenir en commun",
+    eyebrow: "L'Avenir en commun",
     title: 'Notre programme',
-    lead: "Vivre hors de France ne doit jamais signifier vivre avec moins de République. Nos mesures pour les Français·es de l'étranger, en six grandes parties.",
+    lead: 'Le programme de Jean-Luc Mélenchon pour 2027, en six grandes parties : leurs chapitres, leurs mesures clés et toutes les mesures en détail.',
     navAria: 'Les six parties du programme',
     part: 'Partie {n}',
     seeDetail: 'Voir les {n} mesures en détail',
+    chapter: 'Chapitre {n}',
+    keyMeasure: 'Mesure clé',
+    /** Vide en français ; dans les autres langues : le détail du programme n'existe qu'en français. */
+    frenchOnly: '',
     fullTitle: 'Voir le programme complet',
     fullBtn: 'Lire',
     impotEyebrow: 'Simulateur · Impôt universel',

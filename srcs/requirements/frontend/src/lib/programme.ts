@@ -7,13 +7,13 @@ import { useI18n } from './i18n';
 import type { Lang } from './i18n';
 
 /**
- * Textes traduits du programme. La structure (parties, couleurs, pictos, mesures phares) vient de
- * data/programme.data.ts (français, version de référence) ; les traductions ne contiennent que les textes,
- * dans le même ordre. Si une traduction manque, le texte français est affiché.
+ * Textes traduits du programme. La structure (parties, couleurs, pictos) et le texte de référence, en français,
+ * viennent de data/programme.data.ts ; les traductions ne contiennent que les titres des parties et les urgences,
+ * dans le même ordre. Les chapitres et les mesures (data/livre.json) n'existent qu'en français.
  */
 export interface ProgrammeText {
-  urgences: { title: string; text: string }[];
-  categories: { title: string; intro: string; mesures: [title: string, text: string][] }[];
+  urgences: { title: string; text: string; mesures: string[] }[];
+  categories: { title: string }[];
 }
 
 type Urgence = (typeof URGENCES)[number];
@@ -24,19 +24,11 @@ function localize(lang: Lang): { categories: Category[]; urgences: Urgence[] } {
   const t = TEXTS[lang];
   if (!t) return { categories: CATEGORIES, urgences: URGENCES };
   return {
-    categories: CATEGORIES.map((cat, i) => {
-      const tc = t.categories[i];
-      return {
-        ...cat,
-        title: tc?.title ?? cat.title,
-        intro: tc?.intro ?? cat.intro,
-        mesures: cat.mesures.map((m, j) => {
-          const tm = tc?.mesures[j];
-          return { ...m, title: tm?.[0] ?? m.title, text: tm?.[1] ?? m.text };
-        }),
-      };
+    categories: CATEGORIES.map((cat, i) => ({ ...cat, title: t.categories[i]?.title ?? cat.title })),
+    urgences: URGENCES.map((u, i) => {
+      const tu = t.urgences[i];
+      return { ...u, title: tu?.title ?? u.title, text: tu?.text ?? u.text, mesures: tu?.mesures ?? u.mesures };
     }),
-    urgences: URGENCES.map((u, i) => ({ ...u, title: t.urgences[i]?.title ?? u.title, text: t.urgences[i]?.text ?? u.text })),
   };
 }
 

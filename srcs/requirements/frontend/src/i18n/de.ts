@@ -94,12 +94,15 @@ export const de: Dict = {
   },
 
   programme: {
-    eyebrow: 'Treu zu L’Avenir en commun',
+    eyebrow: 'L’Avenir en commun',
     title: 'Unser Programm',
-    lead: 'Außerhalb Frankreichs zu leben darf niemals bedeuten, mit weniger Republik zu leben. Unsere Maßnahmen für Französinnen und Franzosen im Ausland, in sechs großen Teilen.',
+    lead: 'Das Programm von Jean-Luc Mélenchon für 2027, in sechs großen Teilen: ihre Kapitel, ihre Schlüsselmaßnahmen und alle Maßnahmen im Detail.',
     navAria: 'Die sechs Teile des Programms',
     part: 'Teil {n}',
     seeDetail: 'Die {n} Maßnahmen im Detail',
+    chapter: 'Kapitel {n}',
+    keyMeasure: 'Schlüsselmaßnahme',
+    frenchOnly: 'Die Kapitel und Maßnahmen von L’Avenir en commun gibt es nur auf Französisch.',
     fullTitle: 'Das vollständige Programm',
     fullBtn: 'Das ganze Programm lesen',
     impotEyebrow: 'Simulator · Universelle Steuer',
