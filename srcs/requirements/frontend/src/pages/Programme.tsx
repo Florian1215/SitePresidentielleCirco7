@@ -58,20 +58,7 @@ function Chapter({ chapter, n }: { chapter: LivreChapter; n: number }) {
       <details className="group">
         <summary className="flex w-fit cursor-pointer list-none items-center gap-2 font-bold text-violet hover:underline [&::-webkit-details-marker]:hidden">
           {i18n.f(t.seeDetail, { n: count })}
-          {/* Triangle aux coins arrondis : vers la droite fermé, vers le bas ouvert */}
-          <svg
-            viewBox="0 0 12 12"
-            aria-hidden="true"
-            className="h-3 w-3 shrink-0 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none"
-          >
-            <path
-              d="M3.5 2.2 9.3 5.4a.7.7 0 0 1 0 1.2L3.5 9.8a.7.7 0 0 1-1-.6V2.8a.7.7 0 0 1 1-.6Z"
-              fill="currentColor"
-              stroke="currentColor"
-              strokeWidth="1.2"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Caret className="h-3 w-3 group-open:rotate-90" />
         </summary>
         <div className="mt-5 grid gap-7">
           {chapter.sections.map((s) => (
@@ -94,6 +81,25 @@ function Chapter({ chapter, n }: { chapter: LivreChapter; n: number }) {
         </div>
       </details>
     </section>
+  );
+}
+
+/** Triangle aux coins arrondis, pointé vers la droite (le faire tourner de 90° pour l'état ouvert). */
+function Caret({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 12 12"
+      aria-hidden="true"
+      className={`shrink-0 transition-transform duration-200 motion-reduce:transition-none ${className}`}
+    >
+      <path
+        d="M3.5 2.2 9.3 5.4a.7.7 0 0 1 0 1.2L3.5 9.8a.7.7 0 0 1-1-.6V2.8a.7.7 0 0 1 1-.6Z"
+        fill="currentColor"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
@@ -188,12 +194,7 @@ export default function Programme() {
                       </small>
                       {cat.title}
                     </span>
-                    <span
-                      aria-hidden="true"
-                      className={`text-[0.7em] text-(--bordure) transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
-                    >
-                      ▾
-                    </span>
+                    <Caret className={`h-[0.45em] w-[0.45em] text-(--bordure) ${isOpen ? 'rotate-90' : ''}`} />
                   </button>
                 </h2>
                 {isOpen && (
