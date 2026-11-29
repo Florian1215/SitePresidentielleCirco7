@@ -106,7 +106,7 @@ const ZOOM_BTN =
  * placée en --arrow-x pour rester sous le point quand la bulle est décalée près d'un bord de l'écran.
  */
 const TOOLTIP =
-  "before:absolute before:inset-x-0 before:h-4 before:content-[''] fixed z-[60] flex max-w-[min(330px,calc(100vw-16px))] min-w-[180px] flex-col gap-0.5 rounded-[10px] bg-noir px-3.5 py-2.5 text-creme no-underline shadow-[0_10px_24px_rgba(0,0,0,0.25)] after:absolute after:left-(--arrow-x) after:h-3.5 after:w-3.5 after:-translate-x-1/2 after:rotate-45 after:bg-noir after:content-[''] max-[600px]:min-w-[150px] [&_em]:mt-1 [&_em]:text-[13px] [&_em]:font-bold [&_em]:text-jaune [&_em]:not-italic [&_span]:text-[13px] [&_span]:whitespace-pre-line [&_span]:opacity-80 [&_strong]:text-[15px] [&_strong]:leading-[1.25]";
+  "before:absolute before:inset-x-0 before:h-(--bridge) before:content-[''] fixed z-[60] flex max-w-[min(330px,calc(100vw-16px))] min-w-[180px] flex-col gap-0.5 rounded-[10px] bg-noir px-3.5 py-2.5 text-creme no-underline shadow-[0_10px_24px_rgba(0,0,0,0.25)] after:absolute after:left-(--arrow-x) after:h-3.5 after:w-3.5 after:-translate-x-1/2 after:rotate-45 after:bg-noir after:content-[''] max-[600px]:min-w-[150px] [&_em]:mt-1 [&_em]:text-[13px] [&_em]:font-bold [&_em]:text-jaune [&_em]:not-italic [&_span]:text-[13px] [&_span]:whitespace-pre-line [&_span]:opacity-80 [&_strong]:text-[15px] [&_strong]:leading-[1.25]";
 
 /** Écart entre le point et la bulle (px), et marge minimale avec les bords de l'écran. */
 const TIP_GAP = 16;
@@ -121,6 +121,7 @@ function FloatingTooltip({
   leftPct,
   topPct,
   interactive,
+  pinRadius,
   onEnter,
   onLeave,
   children,
@@ -130,6 +131,8 @@ function FloatingTooltip({
   leftPct: number;
   topPct: number;
   interactive: boolean;
+  /** Rayon affiché du point (px) : la zone invisible s'arrête à son bord pour ne pas masquer le clic sur le point. */
+  pinRadius: number;
   onEnter?: () => void;
   onLeave?: () => void;
   children: ReactNode;
@@ -174,12 +177,13 @@ function FloatingTooltip({
   return createPortal(
     <div
       ref={ref}
-      className={`${TOOLTIP} ${interactive ? `pointer-events-auto ${above ? 'before:-bottom-4' : 'before:-top-4'}` : 'pointer-events-none'} ${above ? 'after:-bottom-[7px]' : 'after:-top-[7px]'}`}
+      className={`${TOOLTIP} ${interactive ? `pointer-events-auto ${above ? 'before:bottom-[calc(-1*var(--bridge))]' : 'before:top-[calc(-1*var(--bridge))]'}` : 'pointer-events-none'} ${above ? 'after:-bottom-[7px]' : 'after:-top-[7px]'}`}
       style={{
         left: pos?.left ?? 0,
         top: pos?.top ?? 0,
         visibility: pos ? 'visible' : 'hidden', // le temps de la mesurer
         ['--arrow-x' as string]: `${pos?.arrow ?? 0}px`,
+        ['--bridge' as string]: `${Math.max(TIP_GAP - pinRadius - 2, 0)}px`,
       }}
       aria-hidden="true"
       onMouseEnter={interactive ? onEnter : undefined}
@@ -583,6 +587,7 @@ export function CircoMap<T extends MapPoint>({
             leftPct={tooltipPos.left}
             topPct={tooltipPos.top}
             interactive={interactiveTooltip}
+            pinRadius={pinPx}
             onEnter={keepOpen}
             onLeave={() => leavePin(active)}
           >
