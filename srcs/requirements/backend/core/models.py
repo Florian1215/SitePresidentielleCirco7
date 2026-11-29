@@ -30,6 +30,9 @@ COUNTRIES = [
 #: Villes reconnues dans l'agenda Zetkin (un calendrier par ville).
 AGENDA_CITY_CHOICES = sorted(((name, name) for name in CITIES), key=lambda c: c[0])
 
+#: Fréquence du récapitulatif des inscriptions aux événements (en jours ; 0 : jamais).
+SIGNUP_DIGEST_CHOICES = [(1, "Tous les jours"), (3, "Tous les trois jours"), (7, "Une fois par semaine"), (0, "Jamais")]
+
 
 class FriendSite(models.Model):
     """Lien affiché dans la colonne « Sites amis » du pied de page."""
@@ -290,6 +293,16 @@ class MemberProfile(models.Model):
         ActionGroup, on_delete=models.SET_NULL, null=True, blank=True, related_name="members",
         verbose_name="groupe d'action", help_text="Vide : membre d'aucun groupe d'action.",
     )
+    # Notifications de son groupe d'action (gestionnaires seulement), réglées par la personne sur la page du groupe
+    survey_emails = models.BooleanField(
+        "emails des réponses au formulaire", default=True,
+        help_text="Un email à chaque réponse au formulaire « Je m'engage » de la ville du groupe.",
+    )
+    signup_digest_days = models.PositiveSmallIntegerField(
+        "récapitulatif des inscriptions", choices=SIGNUP_DIGEST_CHOICES, default=1,
+        help_text="Email à 18 h : les personnes inscrites depuis le précédent aux événements de la ville du groupe.",
+    )
+    signup_digest_sent_at = models.DateTimeField("dernier récapitulatif le", null=True, blank=True)
 
     class Meta:
         verbose_name = "profil"
@@ -310,6 +323,8 @@ class SignupForm(models.Model):
         "(autre ville, ou ville sans formulaire).",
     )
     url = models.URLField("formulaire Zetkin", help_text="Ex. https://app.zetkin.org/o/1030/surveys/1234")
+    #: Les réponses envoyées avant (formulaire tout juste ajouté ou changé) ne sont pas signalées
+    updated_at = models.DateTimeField("modifié le", auto_now=True)
 
     class Meta:
         verbose_name = "formulaire « Je m'engage »"
@@ -446,6 +461,74 @@ class ZetkinEvent(models.Model):
             "image": self.image or None,
             "category": self.category,
         }
+
+
+class EventSignup(models.Model):
+    """Personne inscrite à un événement de l'agenda, relevée dans Zetkin toutes les heures
+    (tâche core.tasks.sync_zetkin_activity). Sert au récapitulatif envoyé aux gestionnaires des groupes d'action."""
+
+    event = models.ForeignKey(ZetkinEvent, verbose_name="événement", on_delete=models.CASCADE, related_name="signups")
+    person_id = models.PositiveIntegerField("id de la personne dans Zetkin")
+    name = models.CharField("nom", max_length=200, blank=True)
+    email = models.EmailField("email", blank=True)
+    phone = models.CharField("téléphone", max_length=60, blank=True)
+    seen_at = models.DateTimeField("relevée le", default=timezone.now, db_index=True)
+    initial = models.BooleanField(
+        "déjà inscrite au premier relevé", default=False,
+        help_text="Inscription antérieure à la mise en route du relevé : jamais dans un récapitulatif.",
+    )
+
+    class Meta:
+        verbose_name = "inscription à un événement"
+        verbose_name_plural = "inscriptions aux événements"
+        ordering = ["-seen_at"]
+        constraints = [models.UniqueConstraint(fields=["event", "person_id"], name="unique_event_signup")]
+
+    def __str__(self):
+        return f"{self.name or self.person_id} — {self.event}"
+
+
+class SurveySubmission(models.Model):
+    """Réponse à un formulaire Zetkin « Je m'engage », relevée toutes les heures (tâche core.tasks.sync_zetkin_activity).
+    Une fois enregistrée, la réponse n'est plus jamais signalée : un seul email par réponse."""
+
+    zetkin_id = models.PositiveIntegerField("identifiant Zetkin", unique=True)
+    survey_id = models.PositiveIntegerField("id du formulaire Zetkin", db_index=True)
+    survey_title = models.CharField("formulaire", max_length=300, blank=True)
+    name = models.CharField("nom", max_length=200, blank=True)
+    email = models.EmailField("email", blank=True)
+    submitted_at = models.DateTimeField("envoyée le", null=True, blank=True)
+    seen_at = models.DateTimeField("relevée le", default=timezone.now)
+    notified = models.BooleanField("gestionnaires prévenu·es", default=False)
+
+    class Meta:
+        verbose_name = "réponse à un formulaire"
+        verbose_name_plural = "réponses aux formulaires"
+        ordering = ["-seen_at"]
+
+    def __str__(self):
+        return f"{self.name or 'Anonyme'} — {self.survey_title or self.survey_id}"
+
+
+class ZetkinToken(models.Model):
+    """Connexion du site à l'API Zetkin (OAuth) : une seule ligne, créée depuis l'admin (« Connecter Zetkin »)
+    avec le compte Zetkin d'un·e organisateur·ice. Le jeton est renouvelé automatiquement."""
+
+    access_token = models.TextField()
+    refresh_token = models.TextField(blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    #: Mise en route du relevé : les réponses aux formulaires envoyées avant ne sont pas signalées
+    created_at = models.DateTimeField("connecté le", auto_now_add=True)
+    #: Dernier relevé des inscriptions ; vide : pas encore fait (au premier, l'existant n'entre dans aucun récapitulatif)
+    signups_synced_at = models.DateTimeField("inscriptions relevées le", null=True, blank=True)
+    updated_at = models.DateTimeField("renouvelée le", auto_now=True)
+
+    class Meta:
+        verbose_name = "connexion Zetkin"
+        verbose_name_plural = "connexion Zetkin"
+
+    def __str__(self):
+        return f"Connexion Zetkin (renouvelée le {timezone.localtime(self.updated_at):%d/%m/%Y %H:%M})"
 
 
 class SupportersCount(models.Model):

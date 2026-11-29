@@ -11,6 +11,12 @@ Si Zetkin est injoignable, la base n'est pas touchée et la tâche réessaie un 
 
 sync_supporters_count, toutes les heures et au démarrage du worker : enregistre dans la table SupportersCount
 le nombre de soutiens à la candidature (Action populaire). En cas d'échec, le site garde le dernier relevé.
+
+sync_zetkin_activity, toutes les heures (à h05, après l'agenda) : réponses aux formulaires « Je m'engage »
+(email immédiat aux gestionnaires du groupe) et inscriptions aux événements (enregistrées), voir core/notifications.py.
+
+send_signup_digests, tous les jours à 18 h : récapitulatif des inscriptions envoyé à chaque groupe d'action
+qui en attend un ce jour-là (tous les jours, tous les 3 jours, chaque semaine), voir core/notifications.py.
 """
 import logging
 from datetime import datetime
@@ -22,6 +28,7 @@ from django.utils import timezone
 from .action_populaire import fetch_supporters_count
 from .emails import EmailError, send_now
 from .models import SupportersCount, ZetkinEvent
+from .notifications import send_digests, sync_activity
 from .zetkin import fetch_public_events
 
 logger = logging.getLogger(__name__)
@@ -98,6 +105,22 @@ def sync_supporters_count():
     count = SupportersCount.objects.create(count=fetch_supporters_count()).count
     logger.info("Nombre de soutiens relevé : %s", count)
     return count
+
+
+@shared_task(autoretry_for=(Exception,), retry_backoff=60, max_retries=3)
+def sync_zetkin_activity():
+    result = sync_activity()
+    if result is not None:
+        logger.info("Zetkin : %(submissions)s réponses aux formulaires (%(notified)s signalées), "
+                    "%(signups_added)s inscriptions ajoutées, %(signups_removed)s retirées", result)
+    return result
+
+
+@shared_task
+def send_signup_digests():
+    sent = send_digests()
+    logger.info("Récapitulatifs des inscriptions envoyés : %s groupe(s)", sent)
+    return sent
 
 
 @shared_task(autoretry_for=(EmailError,), retry_backoff=60, max_retries=5)

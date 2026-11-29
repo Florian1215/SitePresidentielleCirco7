@@ -390,7 +390,7 @@ function PhotoDialog({ photo, onClose, closeLabel }: { photo: GroupPhoto | null;
  * Barre d'édition (membres du groupe et admins) — en français seulement, comme le reste de l'espace membre.
  * ---------------------------------------------------------------------------------------------------------------- */
 
-type Panel = 'links' | 'about' | 'engage' | 'logo' | 'photos' | 'qr';
+type Panel = 'links' | 'about' | 'engage' | 'notifications' | 'logo' | 'photos' | 'qr';
 
 /** Icône « partager » (Font Awesome share-nodes). */
 function ShareIcon({ className = 'h-4 w-4' }: { className?: string }) {
@@ -408,6 +408,7 @@ const PANELS: { key: Panel; label: string; icon?: boolean }[] = [
   { key: 'about', label: 'En-tête' },
   { key: 'logo', label: 'Logo' },
   { key: 'photos', label: 'Photos' },
+  { key: 'notifications', label: 'Notifications' },
   { key: 'qr', label: 'Partager la page', icon: true },
 ];
 
@@ -433,7 +434,7 @@ function EditorBar({ group, onChange }: { group: ActionGroupDetail; onChange: (g
       <div className="site-container flex flex-wrap items-center justify-between gap-3 py-3">
         <span className="text-[14px] bold">Mode édition</span>
         <nav aria-label="Modifier la page du groupe" className="flex flex-wrap gap-2">
-          {PANELS.map((p) => (
+          {PANELS.filter((p) => p.key !== 'notifications' || group.notifications).map((p) => (
             <button
               key={p.key}
               type="button"
@@ -464,6 +465,9 @@ function EditorBar({ group, onChange }: { group: ActionGroupDetail; onChange: (g
             <div className="pr-10">
               {open === 'links' && <LinksEditor group={group} onSaved={onChange} onDone={close} />}
               {open === 'engage' && <EngageEditor group={group} onSaved={onChange} onDone={close} />}
+              {open === 'notifications' && group.notifications && (
+                <NotificationsEditor group={group} onSaved={onChange} onDone={close} />
+              )}
               {open === 'about' && (
                 <div className="grid gap-6">
                   <AboutEditor group={group} onSaved={onChange} onDone={close} />
@@ -651,6 +655,7 @@ function EngageEditor({ group, onSaved, onDone }: EditorProps) {
     engage_label_en: group.engage_label_en,
     engage_label_de: group.engage_label_de,
   });
+  const [surveyEmails, setSurveyEmails] = useState(group.notifications?.survey_emails ?? true);
   const { busy, error, save } = useSave(group, onSaved, onDone);
   const i18n = useI18n();
   const city = group.calendar_city ? i18n.city(group.calendar_city) : null;
@@ -663,6 +668,8 @@ function EngageEditor({ group, onSaved, onDone }: EditorProps) {
           engage_label_fr: labels.engage_label_fr.trim(),
           engage_label_en: labels.engage_label_en.trim(),
           engage_label_de: labels.engage_label_de.trim(),
+          // Réglage du compte connecté seulement
+          ...(group.notifications ? { survey_emails: surveyEmails } : {}),
         };
         save(city ? { engage_url: url.trim(), ...texts } : texts);
       }}
@@ -719,6 +726,71 @@ function EngageEditor({ group, onSaved, onDone }: EditorProps) {
           />
         </div>
       )}
+      {group.notifications && city && (
+        <label className="inline-flex items-center gap-2 text-[15px]">
+          <input type="checkbox" checked={surveyEmails} onChange={(e) => setSurveyEmails(e.target.checked)} />
+          Recevoir un email à chaque réponse au formulaire
+        </label>
+      )}
+      {group.notifications && city && !group.notifications.has_email && <NoEmailWarning />}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className="btn btn-outline btn-sm" onClick={onDone}>
+          Annuler
+        </button>
+        <button type="submit" className="btn btn-sm" disabled={busy}>
+          {busy ? 'Enregistrement…' : 'Enregistrer'}
+        </button>
+      </div>
+      <ErrorBox error={error} />
+    </form>
+  );
+}
+
+/** Fréquences du récapitulatif des inscriptions (mêmes choix que côté serveur). */
+const DIGEST_CHOICES = [
+  { days: 1, label: 'Tous les jours' },
+  { days: 3, label: 'Tous les trois jours' },
+  { days: 7, label: 'Une fois par semaine' },
+  { days: 0, label: 'Jamais' },
+];
+
+/** Compte sans adresse email : les réglages sont gardés, mais aucun email ne part. */
+function NoEmailWarning() {
+  return (
+    <div className="alert alert-err m-0" role="status">
+      Votre compte n’a pas d’adresse email : vous ne recevrez aucune notification. Demandez à un·e admin de l’ajouter.
+    </div>
+  );
+}
+
+function NotificationsEditor({ group, onSaved, onDone }: EditorProps) {
+  const [days, setDays] = useState(group.notifications?.signup_digest_days ?? 1);
+  const { busy, error, save } = useSave(group, onSaved, onDone);
+  const i18n = useI18n();
+  const city = group.calendar_city ? i18n.city(group.calendar_city) : null;
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        save({ signup_digest_days: days });
+      }}
+      className="grid gap-3"
+    >
+      <div>
+        <h2 className="m-0 text-[20px] text-violet">Mes notifications</h2>
+      </div>
+      {!group.notifications?.has_email && <NoEmailWarning />}
+      <fieldset className="m-0 grid gap-2 border-0 p-0">
+        <legend className="mb-2 p-0 font-bold">
+          Récapitulatif des inscriptions aux événements{city && ` de ${city}`}, à 18 h
+        </legend>
+        {DIGEST_CHOICES.map((c) => (
+          <label key={c.days} className="inline-flex items-center gap-2 text-[15px]">
+            <input type="radio" name="digest" value={c.days} checked={days === c.days} onChange={() => setDays(c.days)} />
+            {c.label}
+          </label>
+        ))}
+      </fieldset>
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="btn btn-outline btn-sm" onClick={onDone}>
           Annuler

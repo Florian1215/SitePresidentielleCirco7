@@ -1,0 +1,27 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+  {% if zetkin_configured %}
+  <li>
+    <a href="{% url 'zetkin-connect' %}" class="addlink"
+       title="Se connecter à Zetkin avec un compte organisateur·ice de l'organisation">
+      {% if zetkin_connected %}Reconnecter Zetkin{% else %}Connecter Zetkin{% endif %}
+    </a>
+  </li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}
+
+{% block content %}
+  <p style="clear:both;margin:0 0 12px;color:var(--body-quiet-color)">
+    {% if not zetkin_configured %}
+      Renseignez d'abord <code>ZETKIN_CLIENT_ID</code> et <code>ZETKIN_CLIENT_SECRET</code> dans <code>srcs/.env</code>
+      (application à demander à Zetkin Foundation, info@zetkin.org).
+    {% elif zetkin_connected %}
+      Zetkin est connecté : réponses aux formulaires et inscriptions aux événements relevées chaque heure.
+    {% else %}
+      Zetkin n'est pas connecté : cliquez « Connecter Zetkin » et connectez-vous avec un compte organisateur·ice.
+    {% endif %}
+  </p>
+  {{ block.super }}
+{% endblock %}

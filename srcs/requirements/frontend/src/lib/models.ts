@@ -269,6 +269,18 @@ export interface ActionGroupDetail extends ActionGroup {
   can_edit: boolean;
   /** Visites de la page (null : seulement pour qui peut la modifier). */
   visits: GroupVisits | null;
+  /** Notifications du compte connecté pour ce groupe (null : il n'en est ni gestionnaire ni admin rattaché au groupe). */
+  notifications: GroupNotifications | null;
+}
+
+/** Réglages propres au compte connecté (ceux des autres gestionnaires ne changent pas). */
+export interface GroupNotifications {
+  /** Un email à chaque réponse au formulaire « Je m'engage » de la ville du groupe. */
+  survey_emails: boolean;
+  /** Récapitulatif des inscriptions aux événements, en jours (1, 3, 7 ; 0 : jamais). */
+  signup_digest_days: number;
+  /** Le compte a un email : sinon, aucune notification n'est envoyée (lecture seule). */
+  readonly has_email?: boolean;
 }
 
 export interface GroupVisits {

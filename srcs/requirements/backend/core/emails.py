@@ -9,6 +9,10 @@ déclenchée seulement une fois la transaction enregistrée (transaction.on_comm
   - demande de compte          → email aux organisateur·ices du groupe d'action choisi (voir request_reviewers),
                                  avec les boutons Accepter / Refuser (page /demande/<lien signé> du site)
   - demande de compte acceptée → email à la personne : elle peut se connecter
+  - réponse à un formulaire    → email aux gestionnaires des groupes d'action qui affichent ce formulaire
+                                 (tâche horaire core.tasks.sync_zetkin_activity)
+  - inscriptions aux événements → récapitulatif à 18 h aux gestionnaires de chaque groupe d'action, à la fréquence
+                                 choisie par le groupe (tâche core.tasks.send_signup_digests)
 """
 import json
 import logging
@@ -21,6 +25,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Q
 from django.template.loader import render_to_string
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -84,26 +89,52 @@ def full_name(user):
     return " ".join(filter(None, (user.first_name, user.last_name))) or user.get_username()
 
 
-def request_reviewers(group):
-    """Comptes prévenus d'une demande de compte : seulement les personnes du groupe d'action demandé qui peuvent
-    l'accepter, c'est-à-dire ses gestionnaires, et les admins / super-utilisateur·ices dont c'est le groupe (profil).
-    Les autres admins ne reçoivent rien (ils voient les demandes sur la page « Membres »). Aucun : aucun email.
-    Un seul email par adresse, même si plusieurs comptes la partagent (ex. super-utilisateur + compte gestionnaire)."""
+def group_responsibles(group):
+    """Comptes responsables d'un groupe d'action : ses gestionnaires, et les admins / super-utilisateur·ices dont
+    c'est le groupe (profil), avec ou sans email."""
     from .members import ADMINS_GROUP, MANAGERS_GROUP
 
     if group is None:
-        return []
-    managers = (
-        get_user_model().objects.filter(is_active=True, profile__action_group=group).exclude(email="")
+        return get_user_model().objects.none()
+    return (
+        get_user_model().objects.filter(is_active=True, profile__action_group=group)
         .filter(Q(groups__name=MANAGERS_GROUP) | Q(groups__name=ADMINS_GROUP) | Q(is_superuser=True))
-        .distinct().order_by("pk")
+        .select_related("profile").distinct().order_by("pk")
     )
-    if not managers:
-        logger.warning("Demande de compte pour « %s » : aucun·e organisateur·ice avec un email à prévenir.", group)
+
+
+def group_managers(group):
+    """Responsables du groupe à qui écrire (group_responsibles avec un email). Un seul compte par adresse, même si
+    plusieurs comptes la partagent (ex. super-utilisateur + compte gestionnaire)."""
+    return _unique_emails(group_responsibles(group).exclude(email=""))
+
+
+def site_admins():
+    """Admins du site (rôle « admin » ou super-utilisateur·ices) avec un email."""
+    from .members import ADMINS_GROUP
+
+    admins = (
+        get_user_model().objects.filter(is_active=True).exclude(email="")
+        .filter(Q(groups__name=ADMINS_GROUP) | Q(is_superuser=True)).distinct().order_by("pk")
+    )
+    return _unique_emails(admins)
+
+
+def _unique_emails(users):
     by_email = {}
-    for reviewer in managers:
-        by_email.setdefault(reviewer.email.lower(), reviewer)
+    for user in users:
+        by_email.setdefault(user.email.lower(), user)
     return list(by_email.values())
+
+
+def request_reviewers(group):
+    """Comptes prévenus d'une demande de compte : seulement les personnes du groupe d'action demandé qui peuvent
+    l'accepter (group_managers). Les autres admins ne reçoivent rien (ils voient les demandes sur la page « Membres »).
+    Aucun : aucun email."""
+    reviewers = group_managers(group)
+    if group is not None and not reviewers:
+        logger.warning("Demande de compte pour « %s » : aucun·e organisateur·ice avec un email à prévenir.", group)
+    return reviewers
 
 
 def render_html(template, request=None, **context):
@@ -142,3 +173,44 @@ def notify_account_accepted(user, request=None):
     html = render_html("accepted", request, subject=subject, member=user, login_url=url,
                        preheader="Vous pouvez maintenant vous connecter.")
     queue_email(user.email, full_name(user), subject, text, html)
+
+
+def _when(dt):
+    return timezone.localtime(dt).strftime("%d/%m/%Y à %H:%M") if dt else ""
+
+
+def notify_survey_submission(submission, recipients, group_names, zetkin_url=""):
+    """Nouvelle réponse à un formulaire « Je m'engage » : un email à chaque responsable (comptes du site)."""
+    title = submission.survey_title or f"formulaire {submission.survey_id}"
+    subject = f"Nouvelle réponse au formulaire « {title} »"
+    who = submission.name or "Une personne (anonyme)"
+    groups = ", ".join(group_names)
+    text = "\n\n".join(filter(None, [
+        subject,
+        "\n".join(filter(None, [who, submission.email, groups])),
+        f"Envoyée le {_when(submission.submitted_at)}" if submission.submitted_at else "",
+        f"Voir dans Zetkin : {zetkin_url}" if zetkin_url else "",
+    ]))
+    html = render_html("survey_submission", subject=subject, submission=submission, who=who, form_title=title,
+                       group_names=groups, submitted=_when(submission.submitted_at), zetkin_url=zetkin_url,
+                       preheader=f"{who} · {title}")
+    for user in recipients:
+        queue_email(user.email, full_name(user), subject, text, html)
+
+
+def send_signup_digest(group, recipients, events, period_label):
+    """Récapitulatif des inscriptions : `events` = [(ZetkinEvent, [EventSignup nouvelles], total d'inscrit·es)]."""
+    count = sum(len(signups) for _, signups, _ in events)
+    subject = (f"{count} nouvelle inscription à vos événements" if count == 1
+               else f"{count} nouvelles inscriptions à vos événements")
+    lines = [subject, f"{group.name} · {period_label}"]
+    rows = []
+    for event, signups, total in events:
+        date = timezone.localtime(event.start).strftime("%d/%m/%Y %H:%M")
+        people = [" · ".join(filter(None, (s.name or f"Personne {s.person_id}", s.email, s.phone))) for s in signups]
+        lines.append(f"{event.title} — {date}\n{total} inscrit·es au total\n" + "\n".join(f"- {p}" for p in people))
+        rows.append({"event": event, "date": date, "signups": signups, "total": total})
+    html = render_html("signup_digest", subject=subject, group=group, period_label=period_label, rows=rows,
+                       preheader=f"{group.name} · {period_label}")
+    for user in recipients:
+        queue_email(user.email, full_name(user), subject, "\n\n".join(lines), html)

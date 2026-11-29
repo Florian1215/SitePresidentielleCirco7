@@ -1,7 +1,9 @@
 """Page d'un groupe d'action (/groupes/<id>) : lecture publique, modification par ses membres et les admins.
 
 GET    /api/action-groups/<id|slug>/            fiche complète (réseaux, présentation, photos, événements à venir…)
-PATCH  /api/action-groups/<id>/                 {description?, links?, engage_url?, engage_label_fr|en|de?}
+PATCH  /api/action-groups/<id>/                 {description?, links?, engage_url?, engage_label_fr|en|de?,
+                                                 survey_emails?, signup_digest_days? (1, 3, 7 ; 0 : jamais)}
+       survey_emails / signup_digest_days : notifications du compte connecté seulement (gestionnaire de ce groupe)
 POST   /api/action-groups/<id>/photos/          multipart {image, caption?}
 PUT    /api/action-groups/<id>/logo/            multipart {image} ; DELETE : retire le logo
 PUT    /api/action-groups/<id>/cover/           multipart {image} ; DELETE : retire l'image d'en-tête
@@ -27,9 +29,10 @@ from rest_framework.views import APIView
 
 from blog.images import UploadSerializer, _shrink, shrink_logo
 
+from .emails import group_responsibles
 from .members import can_edit_group
 from .models import (
-    TRACKER_LANGS, ActionGroup, ActionGroupLink, ActionGroupPhoto, GroupVisit, SignupForm, SocialLink, ZetkinEvent,
+    SIGNUP_DIGEST_CHOICES, TRACKER_LANGS, ActionGroup, ActionGroupLink, ActionGroupPhoto, GroupVisit, SignupForm, SocialLink, ZetkinEvent,
 )
 from .serializers import ActionGroupSerializer
 from .trackers import classify_source
@@ -47,6 +50,15 @@ def engage_form(group):
     """Formulaire « Je m'engage » de la ville du groupe (None si pas de ville, ou pas de formulaire pour elle)."""
     city = group.calendar_city
     return SignupForm.objects.filter(city__iexact=city).first() if city else None
+
+
+def notification_profile(user, group):
+    """Profil du compte connecté s'il est responsable de ce groupe (gestionnaire, ou admin dont c'est le groupe),
+    sinon None : lui seul règle ses notifications."""
+    if not (user and user.is_authenticated):
+        return None
+    responsible = group_responsibles(group).filter(pk=user.pk).first()
+    return responsible.profile if responsible else None
 
 
 def group_payload(group, user):
@@ -72,8 +84,19 @@ def group_payload(group, user):
         "can_edit": can_edit,
         # Visites de la page : seulement pour qui peut la modifier (panneau « QR code »)
         "visits": visits_payload(group) if can_edit else None,
+        # Notifications du compte connecté (null : il n'en reçoit pas pour ce groupe)
+        "notifications": notifications_payload(user, group) if can_edit else None,
     })
     return data
+
+
+def notifications_payload(user, group):
+    profile = notification_profile(user, group)
+    if profile is None:
+        return None
+    return {"survey_emails": profile.survey_emails, "signup_digest_days": profile.signup_digest_days,
+            # Sans email sur le compte, rien n'est envoyé : le site le signale
+            "has_email": bool(user.email)}
 
 
 def visits_payload(group):
@@ -103,6 +126,9 @@ class GroupUpdateSerializer(serializers.Serializer):
     engage_label_fr = serializers.CharField(max_length=40, allow_blank=True, required=False, trim_whitespace=True)
     engage_label_en = serializers.CharField(max_length=40, allow_blank=True, required=False, trim_whitespace=True)
     engage_label_de = serializers.CharField(max_length=40, allow_blank=True, required=False, trim_whitespace=True)
+    #: Notifications du compte connecté
+    survey_emails = serializers.BooleanField(required=False)
+    signup_digest_days = serializers.ChoiceField(choices=[days for days, _ in SIGNUP_DIGEST_CHOICES], required=False)
 
     def validate_links(self, value):
         if len(value) > MAX_LINKS:
@@ -151,6 +177,13 @@ class ActionGroupDetailView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        profile = notification_profile(request.user, group)
+        if profile is None and ("survey_emails" in data or "signup_digest_days" in data):
+            return Response(
+                {"detail": "Les notifications sont réservées aux gestionnaires et admins de ce groupe."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         with transaction.atomic():
             if "description" in data:
                 group.description = data["description"]
@@ -160,6 +193,11 @@ class ActionGroupDetailView(APIView):
                 for field in labels:
                     setattr(group, field, data[field])
                 group.save(update_fields=[*labels, "updated_at"])
+            prefs = [f for f in ("survey_emails", "signup_digest_days") if f in data]
+            if prefs:
+                for field in prefs:
+                    setattr(profile, field, data[field])
+                profile.save(update_fields=prefs)
             if "links" in data:
                 group.links.all().delete()
                 ActionGroupLink.objects.bulk_create(
@@ -170,7 +208,7 @@ class ActionGroupDetailView(APIView):
                 if data["engage_url"]:
                     if form:
                         form.url = data["engage_url"]
-                        form.save(update_fields=["url"])
+                        form.save(update_fields=["url", "updated_at"])
                     else:
                         SignupForm.objects.create(city=city, url=data["engage_url"])
                 elif form:

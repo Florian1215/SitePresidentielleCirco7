@@ -6,6 +6,7 @@ import type {
   ActionGroup,
   ActionGroupDetail,
   ActionGroupLink,
+  GroupNotifications,
   GroupPhoto,
   Announcement,
   FaqEntry,
@@ -359,7 +360,12 @@ export const api = {
   /** Modification de la page d'un groupe (membres du groupe, admins). `links` remplace tous les réseaux. */
   updateActionGroup(
     id: number,
-    body: { description?: string; links?: ActionGroupLink[]; engage_url?: string } & Partial<Record<EngageLabelField, string>>,
+    body: {
+      description?: string;
+      links?: ActionGroupLink[];
+      engage_url?: string;
+    } & Partial<Record<EngageLabelField, string>> &
+      Partial<GroupNotifications>,
   ) {
     return request<ActionGroupDetail>(`/api/action-groups/${id}/`, { method: 'PATCH', body });
   },

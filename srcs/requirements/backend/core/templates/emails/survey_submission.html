@@ -1,0 +1,38 @@
+{% extends "emails/base.html" %}
+{% block content %}
+<h1 style="margin:0 0 8px;font-family:'Config Titre','Arial Narrow',Impact,sans-serif;font-weight:800;font-size:30px;line-height:1.05;text-transform:uppercase;color:#4c0297;">
+  Nouvelle réponse
+</h1>
+<p style="margin:0 0 22px;font-size:15px;line-height:1.4;">au formulaire <strong>« {{ form_title }} »</strong></p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="background:#ffffff;border:2px solid #e5cbff;border-radius:10px;">
+  <tr>
+    <td style="padding:20px 22px;">
+      <div style="font-size:22px;font-weight:700;line-height:1.2;color:#212320;">{{ who }}</div>
+      {% if submission.email %}
+      <div style="padding-top:6px;font-size:15px;">
+        <a href="mailto:{{ submission.email }}" style="color:#4c0297;text-decoration:none;">{{ submission.email }}</a>
+      </div>
+      {% endif %}
+      {% if submitted %}
+      <div style="padding-top:6px;font-size:13px;color:#6b6b6b;">Envoyée le {{ submitted }}</div>
+      {% endif %}
+      {% if group_names %}
+      <div style="padding-top:14px;">
+        <span style="display:inline-block;background:#e5cbff;color:#4c0297;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;">
+          {{ group_names }}
+        </span>
+      </div>
+      {% endif %}
+    </td>
+  </tr>
+</table>
+
+{% if zetkin_url %}
+<a class="btn" href="{{ zetkin_url }}"
+   style="display:block;margin-top:24px;background:#4c0297;border:2px solid #4c0297;border-radius:10px;padding:15px 10px;text-align:center;font-size:16px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:#fffcf4;text-decoration:none;">
+  Voir les réponses dans Zetkin
+</a>
+{% endif %}
+{% endblock %}

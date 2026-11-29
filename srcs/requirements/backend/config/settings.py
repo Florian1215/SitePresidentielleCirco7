@@ -141,6 +141,12 @@ ZETKIN_ACTIONS_URL = os.environ.get("ZETKIN_ACTIONS_URL", "https://app.zetkin.or
 # Projets Zetkin affichés sur le site (ids) : les événements des autres projets (internes) sont masqués.
 #   4920 « Réunions publiques », 11672 « Diffusion de tracts/Porte-à-Porte »
 ZETKIN_PUBLIC_PROJECTS = {int(p) for p in env_list("ZETKIN_PUBLIC_PROJECTS", "4920,11672")}
+# API Zetkin avec connexion (inscriptions aux événements, réponses aux formulaires), voir core/zetkin_api.py.
+# Application OAuth enregistrée auprès de Zetkin Foundation (info@zetkin.org). Sans identifiants, rien n'est relevé.
+ZETKIN_ORG_ID = int(os.environ.get("ZETKIN_ORG_ID", "1030"))
+ZETKIN_API_URL = os.environ.get("ZETKIN_API_URL", "https://api.zetk.in/v1").rstrip("/")
+ZETKIN_CLIENT_ID = os.environ.get("ZETKIN_CLIENT_ID", "")
+ZETKIN_CLIENT_SECRET = os.environ.get("ZETKIN_CLIENT_SECRET", "")
 
 # Cache : en mémoire (par processus) par défaut ; « shared » (fichiers) est commun aux processus gunicorn,
 # pour l'état de l'import des groupes d'action lancé depuis l'admin.
@@ -173,5 +179,15 @@ CELERY_BEAT_SCHEDULE = {
     "sync-supporters-count": {
         "task": "core.tasks.sync_supporters_count",
         "schedule": crontab(minute=0),
+    },
+    # Inscriptions aux événements et réponses aux formulaires (Zetkin), juste après l'agenda
+    "sync-zetkin-activity": {
+        "task": "core.tasks.sync_zetkin_activity",
+        "schedule": crontab(minute=5),
+    },
+    # Récapitulatif des inscriptions envoyé aux gestionnaires des groupes d'action, à 18 h (heure de Paris)
+    "send-signup-digests": {
+        "task": "core.tasks.send_signup_digests",
+        "schedule": crontab(hour=18, minute=0),
     },
 }

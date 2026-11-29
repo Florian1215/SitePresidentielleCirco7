@@ -18,6 +18,8 @@ from .members import ANIMATORS_GROUP, can_grant_admin, is_editable, is_site_admi
 from .action_populaire import import_status, start_import_in_background
 from .tasks import sync_events
 from .models import ActionGroup, ActionGroupLink, ActionGroupPhoto, Announcement, FaqEntry, FriendSite, MemberProfile, PollingStation, SignupForm, SocialLink, SupportersCount, Tracker, Visit, ZetkinEvent
+from .models import EventSignup, SurveySubmission, ZetkinToken
+from . import zetkin_api
 
 logger = logging.getLogger(__name__)
 
@@ -228,7 +230,9 @@ class MemberProfileInline(admin.StackedInline):
     model = MemberProfile
     can_delete = False
     autocomplete_fields = ["action_group"]
-    verbose_name_plural = "groupe d'action"
+    fields = ["action_group", "survey_emails", "signup_digest_days", "signup_digest_sent_at"]
+    readonly_fields = ["signup_digest_sent_at"]
+    verbose_name_plural = "groupe d'action et notifications"
 
 
 @admin.register(User)
@@ -389,3 +393,44 @@ class SupportersCountAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+class ReadOnlyAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(EventSignup)
+class EventSignupAdmin(ReadOnlyAdmin):
+    """Inscriptions aux événements relevées dans Zetkin toutes les heures (récapitulatif des groupes d'action)."""
+
+    list_display = ["name", "email", "event", "seen_at", "initial"]
+    list_filter = ["event__city", "initial"]
+    search_fields = ["name", "email", "event__title"]
+    list_select_related = ["event"]
+
+
+@admin.register(SurveySubmission)
+class SurveySubmissionAdmin(ReadOnlyAdmin):
+    """Réponses aux formulaires « Je m'engage » relevées dans Zetkin toutes les heures."""
+
+    list_display = ["name", "email", "survey_title", "submitted_at", "notified"]
+    list_filter = ["survey_title", "notified"]
+    search_fields = ["name", "email"]
+
+
+@admin.register(ZetkinToken)
+class ZetkinTokenAdmin(ReadOnlyAdmin):
+    """Connexion à l'API Zetkin : bouton « Connecter Zetkin » (ou reconnecter), le jeton n'est jamais affiché."""
+
+    change_list_template = "admin/core/zetkintoken/change_list.html"
+    list_display = ["__str__", "expires_at"]
+    fields = ["updated_at", "expires_at"]
+    readonly_fields = fields
+
+    def changelist_view(self, request, extra_context=None):
+        context = {"zetkin_configured": zetkin_api.configured(), "zetkin_connected": ZetkinToken.objects.exists()}
+        return super().changelist_view(request, {**(extra_context or {}), **context})

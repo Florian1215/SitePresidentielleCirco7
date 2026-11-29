@@ -19,3 +19,4 @@ def sync_on_startup(sender, **kwargs):
     """Données à jour dès le démarrage, sans attendre l'heure pile."""
     sender.app.send_task("core.tasks.sync_zetkin_events")
     sender.app.send_task("core.tasks.sync_supporters_count")
+    sender.app.send_task("core.tasks.sync_zetkin_activity", countdown=120)  # après l'agenda
