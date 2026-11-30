@@ -279,17 +279,30 @@
   }
   .hl-rouge {
     color: var(--color-creme);
-    padding: 0 0.12em;
+    padding: 0.14em 0.12em 0;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
     background: var(--color-rouge);
   }
   .hl-violet {
     color: var(--color-creme);
-    padding: 0 0.12em;
+    padding: 0.14em 0.12em 0;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
     background: var(--color-violet);
+  }
+  /* La boîte inline suit l'ascendante de la police (0,77 em en métriques typo) alors que
+     les capitales accentuées montent à 0,874 em : l'accent dépassait. On rogne la boîte
+     pile sur la hauteur de capitale et la ligne de base (indépendant des métriques et du
+     navigateur), puis on ajoute un padding qui couvre l'accent (+0,204 em) en gardant
+     la capitale visuellement centrée. */
+  @supports (text-box: trim-both cap alphabetic) {
+    .hl-rouge,
+    .hl-violet {
+      display: inline-block;
+      text-box: trim-both cap alphabetic;
+      padding: 0.26em 0.12em 0.2em;
+    }
   }
 
   /* ---------- Mise en page ---------- */
