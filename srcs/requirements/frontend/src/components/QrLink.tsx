@@ -264,8 +264,24 @@ function QrDialog({
   const [stickerLogo, setStickerLogo] = useState(logo || DEFAULT_QR_LOGO);
   /** Groupes d'action qui ont un logo (chargés à la première ouverture du style « Sticker »). */
   const [logoGroups, setLogoGroups] = useState<ActionGroup[] | null>(null);
+  /** Adresse du QR code : celle du lien partagé, modifiable dans l'éditeur. */
+  const [link, setLink] = useState(url);
+  /** Adresse dessinée : suit `link` après une courte pause de saisie (pas un rendu par touche). */
+  const [target, setTarget] = useState(url);
 
   useEffect(() => setStickerLogo(logo || DEFAULT_QR_LOGO), [logo]);
+
+  // À l'ouverture, ou quand le lien change (autre langue) : on repart de l'adresse du lien
+  useEffect(() => {
+    if (!open) return;
+    setLink(url);
+    setTarget(url);
+  }, [open, url]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setTarget(link.trim()), 250);
+    return () => window.clearTimeout(t);
+  }, [link]);
 
   useEffect(() => {
     if (!open || style !== 'sticker' || logoGroups) return;
@@ -287,19 +303,25 @@ function QrDialog({
     let alive = true;
     setError('');
     setDrawn(null);
+    if (!target) {
+      setPreview('');
+      return;
+    }
     const opts: QrOptions = style === 'classic' ? { style, fg, bg } : { style, logo: stickerLogo };
-    renderQr(url, opts).then(
+    renderQr(target, opts).then(
       (el) => {
         if (!alive) return;
         setDrawn(el);
         setPreview(el.toDataURL('image/png'));
       },
-      () => alive && setError('Impossible de créer le QR code.'),
+      () => alive && setError('Impossible de créer le QR code (adresse trop longue ?).'),
     );
     return () => {
       alive = false;
     };
-  }, [open, url, style, fg, bg, stickerLogo]);
+  }, [open, target, style, fg, bg, stickerLogo]);
+
+  const edited = link.trim() !== url;
 
   /** QR code clair sans fond : damier foncé, pour voir à la fois la transparence et le QR code. */
   const dark = style === 'classic' && bg === null && contrast(fg, '#ffffff') < 2;
@@ -316,17 +338,42 @@ function QrDialog({
     >
       <div className="grid gap-4 p-5">
         <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id="qr-dialog-title" className="m-0 text-[22px] text-violet">
-              QR code
-            </h2>
-            <p className="m-0 text-[13px] break-all text-texte">
-              Lien en {langLabel} : {url}
-            </p>
-          </div>
+          <h2 id="qr-dialog-title" className="m-0 text-[22px] text-violet">
+            QR code
+          </h2>
           <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>
             Fermer
           </button>
+        </div>
+
+        <div className="field m-0">
+          <label htmlFor="qr-dialog-url" className="text-[14px]">
+            Adresse du QR code
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id="qr-dialog-url"
+              type="text"
+              inputMode="url"
+              spellCheck={false}
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              className="min-w-0 flex-1 bg-white py-1.5! text-[14px]"
+            />
+            {edited && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm shrink-0"
+                onClick={() => setLink(url)}
+                title={`Revenir au lien en ${langLabel}`}
+              >
+                Rétablir
+              </button>
+            )}
+          </div>
+          <p className="m-0 mt-1 text-[12px] text-texte">
+            {edited ? 'Adresse modifiée : le QR code suit ce que vous tapez.' : `Lien en ${langLabel}.`}
+          </p>
         </div>
 
         <div className="grid grid-cols-[240px_1fr] gap-5 max-[620px]:grid-cols-1">
@@ -390,7 +437,9 @@ function QrDialog({
             className="grid min-h-[260px] place-items-center rounded-lg p-4"
             style={{ background: dark ? CHECKER_DARK : CHECKER }}
           >
-            {error ? (
+            {!target ? (
+              <p className="m-0 text-[14px] font-bold text-texte">Saisissez une adresse.</p>
+            ) : error ? (
               <p className="alert alert-err m-0">{error}</p>
             ) : preview ? (
               <img
@@ -408,7 +457,7 @@ function QrDialog({
           <button
             type="button"
             className="btn"
-            disabled={!drawn || !!error}
+            disabled={!drawn || !!error || !target || target !== link.trim()}
             onClick={() => drawn && downloadCanvas(drawn, `${filename}-${style === 'classic' ? 'classique' : 'sticker'}.png`)}
           >
             Télécharger (PNG)

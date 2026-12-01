@@ -6,7 +6,7 @@ import { api, apiErrorMessage } from '../lib/api';
 import { LANGS, useI18n } from '../lib/i18n';
 import type { Tracker, VisitStats } from '../lib/models';
 import { usePageTitle } from '../lib/title';
-import { trackerUrl } from '../lib/tracker';
+import { siteUrl, trackerUrl } from '../lib/tracker';
 
 /**
  * Page « Trackers » (administrateur·ices) : liens de suivi à mettre sur une affiche, un tract, un post…
@@ -110,6 +110,16 @@ export default function Trackers() {
         ) : (
           stats && <SiteVisits stats={stats} />
         )}
+
+        <section className="mb-8 grid gap-2 rounded-site border border-gris bg-white p-4" aria-labelledby="site-link">
+          <h2 id="site-link" className="m-0 text-[18px] text-violet">
+            Lien du site
+          </h2>
+          <p className="m-0 text-[13px] text-texte">
+            Sans tracker : les visites par ce lien ne sont rattachées à aucun tracker.
+          </p>
+          <QrLink id="site" name="site" urlFor={siteUrl} />
+        </section>
 
         <form onSubmit={create} className="mb-8 grid gap-2 rounded-site border border-gris bg-white p-4">
           <label htmlFor="tracker-name" className="font-bold text-violet">

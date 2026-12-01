@@ -18,6 +18,11 @@ export function trackerUrl(code: string, lang: Lang): string {
   return `${window.location.origin}/?lang=${lang}&${TRACKER_PARAM}=${encodeURIComponent(code)}`;
 }
 
+/** Lien du site sans tracker (visite non attribuée à un tracker), dans une langue. */
+export function siteUrl(lang: Lang): string {
+  return `${window.location.origin}/?lang=${lang}`;
+}
+
 function alreadyCounted(): boolean {
   try {
     if (sessionStorage.getItem(SESSION_KEY)) return true;
