@@ -42,7 +42,7 @@ export function Footer() {
         <div className="flex flex-[1.4_1_260px] flex-col items-start gap-5 max-[700px]:basis-full">
           <Link to="/" className="flex items-center gap-3 hover:text-creme! hover:no-underline!" aria-label={t.home}>
             <img
-              className="h-24 w-24 rounded-md"
+              className="h-24 w-24"
               src="/brand/circo7-square-192.webp"
               width="96"
               height="96"
