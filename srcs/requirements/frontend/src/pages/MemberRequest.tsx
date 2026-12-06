@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { api, apiErrorMessage } from '../lib/api';
 import type { MemberRequest as Request } from '../lib/api';
+import { membersChanged } from '../lib/queries';
 import { usePageTitle } from '../lib/title';
 
 /**
@@ -32,6 +33,7 @@ export default function MemberRequest() {
     try {
       const res = await api.decideMemberRequest(token, action);
       setReq((r) => ({ ...r, ...res }));
+      void membersChanged(); // liste des membres et pastille, si un compte admin est connecté
     } catch (err) {
       setError(apiErrorMessage(err));
     }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../lib/api';
+import { useSupportersCount } from '../lib/queries';
 import { CAMPAIGN } from '../lib/campaign';
 import { useI18n } from '../lib/i18n';
 import { Photo } from './Photo';
@@ -15,29 +15,23 @@ export function SupportMelenchon({ id }: { id?: string }) {
 
   // ---------- Compteur de soutiens (Action populaire) ----------
   const soutien = useRef<HTMLElement>(null);
-  const [supporters, setSupporters] = useState<number | null>(null);
+  // Rechargé toutes les 30 s par le cache (partagé entre l'accueil et « Je soutiens »)
+  const supporters = useSupportersCount().data?.count ?? null;
   const [displayCount, setDisplayCount] = useState(0);
   const supportersRef = useRef<number | null>(null);
   const counted = useRef(false);
 
   useEffect(() => {
+    if (supporters === null) return;
+    supportersRef.current = supporters;
+    // Après la première animation, le chiffre suit simplement les mises à jour
+    if (counted.current) setDisplayCount(supporters);
+  }, [supporters]);
+
+  useEffect(() => {
     let alive = true;
     const timers: number[] = [];
     let raf = 0;
-
-    const load = () =>
-      api.supportersCount().then(
-        ({ count }) => {
-          if (!alive || count === null) return;
-          supportersRef.current = count;
-          setSupporters(count);
-          // Après la première animation, le chiffre suit simplement les mises à jour
-          if (counted.current) setDisplayCount(count);
-        },
-        () => {},
-      );
-    load();
-    const timer = window.setInterval(load, 30_000);
 
     const countUp = () => {
       if (!alive) return;
@@ -78,7 +72,6 @@ export function SupportMelenchon({ id }: { id?: string }) {
     if (soutien.current) observer.observe(soutien.current);
     return () => {
       alive = false;
-      clearInterval(timer);
       timers.forEach(clearTimeout);
       cancelAnimationFrame(raf);
       observer.disconnect();

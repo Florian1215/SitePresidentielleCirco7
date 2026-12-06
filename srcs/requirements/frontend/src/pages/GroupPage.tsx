@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { CalendarIcon, CalendarSubscribeDialog } from '../components/CalendarSubscribe';
@@ -16,7 +16,8 @@ import { en } from '../i18n/en';
 import { fr } from '../i18n/fr';
 import { useI18n } from '../lib/i18n';
 import type { Lang } from '../lib/i18n';
-import type { ActionGroupDetail, ActionGroupLink, Article, GroupPhoto, GroupVisits } from '../lib/models';
+import type { ActionGroupDetail, ActionGroupLink, GroupPhoto, GroupVisits } from '../lib/models';
+import { groupChanged, keys, queryClient, useActionGroup, useArticles } from '../lib/queries';
 import { networkColor, networkName } from '../lib/networks';
 import { usePageTitle } from '../lib/title';
 import { recordGroupVisit } from '../lib/tracker';
@@ -38,47 +39,38 @@ export default function GroupPage() {
   const location = useLocation();
   const i18n = useI18n();
   const t = i18n.d.groupPage;
-  const [group, setGroup] = useState<ActionGroupDetail | null>(null);
-  const [state, setState] = useState<'loading' | 'ok' | 'notFound' | 'error'>('loading');
+  const groupQuery = useActionGroup(key);
+  const group = groupQuery.data ?? null;
+  const state: 'loading' | 'ok' | 'notFound' | 'error' = group
+    ? 'ok'
+    : groupQuery.isError
+      ? (groupQuery.error as { status?: number })?.status === 404
+        ? 'notFound'
+        : 'error'
+      : 'loading';
   const [feed, setFeed] = useState<CalendarFeed | null>(null);
   const [zoomed, setZoomed] = useState<GroupPhoto | null>(null);
-  /** Articles publiés au nom du groupe (les plus récents). */
-  const [articles, setArticles] = useState<Article[]>([]);
+  /** Page modifiée : nouvelle version rangée dans le cache (et liste des groupes rechargée). */
+  const setGroup = (g: ActionGroupDetail) => void groupChanged(g);
 
   usePageTitle(group ? `${group.name} — ${i18n.d.titles.suffix}` : state === 'notFound' ? 'notFound' : null);
 
-  useEffect(() => {
-    // Groupe déjà affiché (adresse /groupes/12 remplacée par /groupes/<slug>) : pas de rechargement
-    if (group && (group.slug === key || String(group.id) === key)) return;
-    const ctrl = new AbortController();
-    setState('loading');
-    api.actionGroup(key, ctrl.signal).then(
-      (g) => {
-        setGroup(g);
-        recordGroupVisit(g.id);
-        setState('ok');
-        // Ancienne adresse par identifiant : on affiche l'adresse avec le nom du groupe
-        if (key !== g.slug) navigate(`/groupes/${g.slug}${location.search}${location.hash}`, { replace: true });
-      },
-      (err) => {
-        if ((err as Error)?.name === 'AbortError') return;
-        setState((err as { status?: number })?.status === 404 ? 'notFound' : 'error');
-      },
-    );
-    return () => ctrl.abort();
-  }, [key]);
-
   const groupId = group?.id;
+  // Une visite comptée à chaque ouverture de la page d'un groupe
   useEffect(() => {
-    const ctrl = new AbortController();
-    setArticles([]);
-    if (!groupId) return;
-    api.articles({ actionGroup: groupId, status: 'published' }, ctrl.signal).then(
-      (res) => setArticles(res.results.slice(0, 6)),
-      () => {},
-    );
-    return () => ctrl.abort();
+    if (groupId) recordGroupVisit(groupId);
   }, [groupId]);
+
+  // Ancienne adresse par identifiant : on affiche l'adresse avec le nom du groupe (déjà en cache sous cette adresse)
+  useEffect(() => {
+    if (!group || key === group.slug) return;
+    queryClient.setQueryData(keys.actionGroup(group.slug), group);
+    navigate(`/groupes/${group.slug}${location.search}${location.hash}`, { replace: true });
+  }, [group, key]);
+
+  /** Articles publiés au nom du groupe (les plus récents). */
+  const articlesQuery = useArticles({ actionGroup: groupId, status: 'published' }, !!groupId);
+  const articles = useMemo(() => (articlesQuery.data?.results ?? []).slice(0, 6), [articlesQuery.data]);
 
   if (state === 'loading') {
     return (

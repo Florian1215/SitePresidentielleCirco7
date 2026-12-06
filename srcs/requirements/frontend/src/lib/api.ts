@@ -112,9 +112,6 @@ export interface ArticlePayload {
   collectives?: number[];
 }
 
-let footerLinks$: Promise<FooterLinks> | undefined;
-let events$: Promise<CampaignEvent[]> | undefined;
-
 /** Texte du bouton « Je m'engage » d'un groupe, dans chaque langue. */
 export type EngageLabelField = 'engage_label_fr' | 'engage_label_en' | 'engage_label_de';
 
@@ -339,7 +336,7 @@ export const api = {
 
   /** Prochains événements (calendrier Zetkin), partagés entre l'accueil et la page Agenda. */
   events() {
-    return (events$ ??= request<CampaignEvent[]>('/api/events/').catch(() => []));
+    return request<CampaignEvent[]>('/api/events/').catch(() => [] as CampaignEvent[]);
   },
 
   /** Nombre de soutiens à la candidature (compteur d'Action populaire, via le backend). */
@@ -407,9 +404,9 @@ export const api = {
     return request<FaqEntry[]>('/api/faq/', { signal });
   },
 
-  /** Sites amis et réseaux sociaux (une seule requête, partagée par le pied de page et la page « Je soutiens »). */
+  /** Sites amis et réseaux sociaux (partagés par le pied de page et la page « Je soutiens » via le cache). */
   footerLinks() {
-    return (footerLinks$ ??= request<FooterLinks>('/api/footer-links/').catch(() => ({ friend_sites: [], socials: [] })));
+    return request<FooterLinks>('/api/footer-links/').catch((): FooterLinks => ({ friend_sites: [], socials: [] }));
   },
 };
 

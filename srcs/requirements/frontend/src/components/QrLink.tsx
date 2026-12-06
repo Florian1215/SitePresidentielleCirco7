@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Flag } from './Flag';
 import { LANGS } from '../lib/i18n';
 import type { Lang } from '../lib/i18n';
-import { api } from '../lib/api';
+import { useActionGroups } from '../lib/queries';
 import type { ActionGroup } from '../lib/models';
 import { contrast, DEFAULT_QR_LOGO, downloadCanvas, fileSlug, renderQr, VIOLET } from '../lib/qr';
 import type { QrOptions, QrStyle } from '../lib/qr';
@@ -263,7 +263,14 @@ function QrDialog({
   /** Logo du sticker : celui du groupe de la page (sinon Circo7), ou celui d'un autre groupe choisi dans la liste. */
   const [stickerLogo, setStickerLogo] = useState(logo || DEFAULT_QR_LOGO);
   /** Groupes d'action qui ont un logo (chargés à la première ouverture du style « Sticker »). */
-  const [logoGroups, setLogoGroups] = useState<ActionGroup[] | null>(null);
+  const groupsQuery = useActionGroups(open && style === 'sticker');
+  const logoGroups = useMemo<ActionGroup[] | null>(
+    () =>
+      groupsQuery.isError
+        ? []
+        : (groupsQuery.data?.filter((g) => g.logo).sort((a, b) => a.name.localeCompare(b.name, 'fr')) ?? null),
+    [groupsQuery.data, groupsQuery.isError],
+  );
   /** Adresse du QR code : celle du lien partagé, modifiable dans l'éditeur. */
   const [link, setLink] = useState(url);
   /** Adresse dessinée : suit `link` après une courte pause de saisie (pas un rendu par touche). */
@@ -282,14 +289,6 @@ function QrDialog({
     const t = window.setTimeout(() => setTarget(link.trim()), 250);
     return () => window.clearTimeout(t);
   }, [link]);
-
-  useEffect(() => {
-    if (!open || style !== 'sticker' || logoGroups) return;
-    api.actionGroups().then(
-      (list) => setLogoGroups(list.filter((g) => g.logo).sort((a, b) => a.name.localeCompare(b.name, 'fr'))),
-      () => setLogoGroups([]),
-    );
-  }, [open, style, logoGroups]);
 
   useEffect(() => {
     const d = dialog.current;

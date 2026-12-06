@@ -3,9 +3,9 @@ import { Link, useSearchParams } from 'react-router';
 import { ArticleCard } from '../components/ArticleCard';
 import { EventCard } from '../components/EventCard';
 import { Photo } from '../components/Photo';
-import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
-import type { Article, CampaignEvent, Category } from '../lib/models';
+import type { Category } from '../lib/models';
+import { useArticles, useCategories, useEvents } from '../lib/queries';
 import { usePageTitle } from '../lib/title';
 
 /** Agenda : les premiers rendez-vous (3 cartes par ligne, 3 lignes), puis tout l'agenda sur demande. */
@@ -145,20 +145,12 @@ export default function BlogList() {
   };
 
   // ---------- Agenda ----------
-  const [events, setEvents] = useState<CampaignEvent[] | undefined>(undefined);
+  const events = useEvents().data;
   const [allEvents, setAllEvents] = useState(false);
   /** Filtre par ville, appliqué sur place (sans recharger la page). */
   const [city, setCity] = useState<string | null>(null);
   /** Filtre par catégorie (projet Zetkin), lui aussi appliqué sur place. */
   const [eventCategory, setEventCategory] = useState('');
-  useEffect(() => {
-    let alive = true;
-    api.events().then((e) => alive && setEvents(e));
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   /** Villes des rendez-vous à venir, de la plus active à la moins active ; « En ligne » en dernier. */
   const cities = useMemo(() => {
     const counts = new Map<string, number>();
@@ -195,15 +187,9 @@ export default function BlogList() {
   const unmapped = filteredEvents.filter((e) => e.latitude === null || e.longitude === null).length;
 
   // ---------- Articles ----------
-  const [articles, setArticles] = useState<Article[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [count, setCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const { data: categories = [] } = useCategories();
   /** Filtre par catégorie : les articles de cette catégorie sont chargés depuis le serveur (toutes les pages). */
   const [selectedCategory, setSelectedCategory] = useState<string | null>(category ?? null);
-  /** Catégories des deux derniers articles publiés : proposées directement, les autres derrière le bouton « Autres ». */
-  const [recentCategories, setRecentCategories] = useState<Category[]>([]);
   const lastCategory = useRef(category);
   if (lastCategory.current !== category) {
     lastCategory.current = category;
@@ -211,43 +197,27 @@ export default function BlogList() {
   }
 
   const pageNum = Math.max(1, Number(page) || 1);
-  const pages = Math.max(1, Math.ceil(count / 9));
 
-  useEffect(() => {
-    api.categories().then(setCategories, () => {});
-    api.articles({ status: 'published' }).then(
-      (res) => {
-        const seen = new Map<number, Category>();
-        for (const a of res.results.slice(0, 2)) if (a.category_detail) seen.set(a.category_detail.id, a.category_detail);
-        setRecentCategories([...seen.values()]);
-      },
-      () => {},
-    );
-  }, []);
+  /** Catégories des deux derniers articles publiés : proposées directement, les autres derrière le bouton « Autres ». */
+  const latest = useArticles({ status: 'published' }).data;
+  const recentCategories = useMemo(() => {
+    const seen = new Map<number, Category>();
+    for (const a of (latest?.results ?? []).slice(0, 2)) if (a.category_detail) seen.set(a.category_detail.id, a.category_detail);
+    return [...seen.values()];
+  }, [latest]);
 
   const selectCategory = (slug: string | null) => {
     setSelectedCategory(slug);
     if (pageNum > 1) go({ page: null });
   };
 
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setLoading(true);
-    setError(false);
-    api.articles({ page: pageNum, search, category: selectedCategory ?? undefined }, ctrl.signal).then(
-      (res) => {
-        setArticles(res.results);
-        setCount(res.count);
-        setLoading(false);
-      },
-      (err) => {
-        if ((err as Error)?.name === 'AbortError') return;
-        setError(true);
-        setLoading(false);
-      },
-    );
-    return () => ctrl.abort();
-  }, [pageNum, search, selectedCategory]);
+  // Chaque page / recherche / catégorie déjà vue est servie depuis le cache
+  const articlesQuery = useArticles({ page: pageNum, search, category: selectedCategory ?? undefined });
+  const articles = articlesQuery.data?.results ?? [];
+  const count = articlesQuery.data?.count ?? 0;
+  const pages = Math.max(1, Math.ceil(count / 9));
+  const loading = articlesQuery.isPending || articlesQuery.isPlaceholderData;
+  const error = articlesQuery.isError;
 
   const shownArticles = articles;
   /** Catégories proposées directement : celles des deux derniers articles, plus celle choisie dans la liste « Autres ». */

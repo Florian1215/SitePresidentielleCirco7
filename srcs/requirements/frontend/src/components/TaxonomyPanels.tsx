@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { api, apiErrorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { keys, queryClient, taxonomyChanged } from '../lib/queries';
 
 /** Élément nommé géré ici : catégorie ou signature collective. */
 interface Item {
@@ -39,6 +42,7 @@ export function TaxonomyPanels() {
                 ? `Elle sera retirée de ${n} article${n > 1 ? 's' : ''} (ceux qu'elle était seule à signer reviendront à leur créateur·ice).`
                 : ''
             }
+            queryKey={keys.collectiveAuthors}
             load={() => api.collectiveAuthors()}
             create={(name) => api.createCollectiveAuthor(name)}
             rename={(item, name) => api.renameCollectiveAuthor(item.id, name)}
@@ -55,6 +59,7 @@ export function TaxonomyPanels() {
             canAdd={auth.hasPerm('blog.add_category')}
             canDelete={auth.hasPerm('blog.delete_category')}
             deleteWarning={(n) => (n ? `${n} article${n > 1 ? 's' : ''} resteront sans catégorie.` : '')}
+            queryKey={keys.categories}
             load={() => api.categories()}
             create={(name) => api.createCategory(name)}
             rename={(item, name) => api.renameCategory(item.slug, name)}
@@ -75,20 +80,24 @@ function NamedList<T extends Item>(props: {
   canAdd: boolean;
   canDelete: boolean;
   deleteWarning: (count: number) => string;
+  /** Clé du cache partagé (la même que celle de l'éditeur d'articles et de la page Actualités). */
+  queryKey: QueryKey;
   load: () => Promise<T[]>;
   create: (name: string) => Promise<T>;
   rename: (item: T, name: string) => Promise<T>;
   remove: (item: T) => Promise<unknown>;
 }) {
-  const [items, setItems] = useState<T[] | null>(null);
-  const [loadError, setLoadError] = useState(false);
+  const query = useQuery({ queryKey: props.queryKey, queryFn: props.load });
+  const items = query.data ?? null;
+  const loadError = query.isError;
+  /** Mise à jour immédiate du cache, puis rechargement de ce qui affiche ces noms (articles, éditeur…). */
+  const setItems = (update: (list: T[]) => T[]) => {
+    queryClient.setQueryData<T[]>(props.queryKey, (list) => list && update(list));
+    void taxonomyChanged();
+  };
   const [name, setName] = useState('');
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    props.load().then(setItems, () => setLoadError(true));
-  }, []);
 
   const sorted = (list: T[]) => [...list].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 
@@ -99,7 +108,7 @@ function NamedList<T extends Item>(props: {
     setError('');
     try {
       const created = await props.create(name.trim());
-      setItems((list) => sorted([...(list ?? []), created]));
+      setItems((list) => sorted([...list, created]));
       setName('');
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -156,8 +165,8 @@ function NamedList<T extends Item>(props: {
                 deleteWarning={props.deleteWarning}
                 rename={(n) => props.rename(item, n)}
                 remove={() => props.remove(item)}
-                onRenamed={(u) => setItems((list) => sorted((list ?? []).map((i) => (i.id === u.id ? u : i))))}
-                onRemoved={() => setItems((list) => (list ?? []).filter((i) => i.id !== item.id))}
+                onRenamed={(u) => setItems((list) => sorted(list.map((i) => (i.id === u.id ? u : i))))}
+                onRemoved={() => setItems((list) => list.filter((i) => i.id !== item.id))}
               />
             </li>
           ))}

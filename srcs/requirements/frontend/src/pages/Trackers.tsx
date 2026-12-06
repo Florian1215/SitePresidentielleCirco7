@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Flag, LangCounts } from '../components/Flag';
 import { QrLink } from '../components/QrLink';
 import { api, apiErrorMessage } from '../lib/api';
 import { LANGS, useI18n } from '../lib/i18n';
 import type { Tracker, VisitStats } from '../lib/models';
+import { keys, queryClient, trackersChanged, useTrackers, useVisitStats } from '../lib/queries';
 import { usePageTitle } from '../lib/title';
 import { siteUrl, trackerUrl } from '../lib/tracker';
 
@@ -15,58 +16,23 @@ import { siteUrl, trackerUrl } from '../lib/tracker';
  */
 export default function Trackers() {
   usePageTitle('Trackers — espace rédaction');
-  const [trackers, setTrackers] = useState<Tracker[] | null>(null);
-  const [error, setError] = useState(false);
+  const trackersQuery = useTrackers();
+  const trackers = trackersQuery.data ?? null;
+  const error = trackersQuery.isError;
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
   /** Tracker qui vient d'être créé : mis en avant dans la liste. */
   const [createdId, setCreatedId] = useState<number | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [stats, setStats] = useState<VisitStats | null>(null);
-  const [statsError, setStatsError] = useState(false);
+  const statsQuery = useVisitStats();
+  const stats = statsQuery.data ?? null;
+  const statsError = statsQuery.isError;
+  // « Actualiser » : seul moyen (avec l'expiration du cache) de redemander les compteurs au serveur
+  const refreshing = trackersQuery.isRefetching || statsQuery.isRefetching;
+  const refresh = () => Promise.all([trackersQuery.refetch(), statsQuery.refetch()]);
 
-  const loadStats = useCallback((signal?: AbortSignal) => {
-    return api.visitStats(signal).then(
-      (s) => {
-        setStats(s);
-        setStatsError(false);
-      },
-      (err) => {
-        if ((err as Error)?.name !== 'AbortError') setStatsError(true);
-      },
-    );
-  }, []);
-
-  const load = useCallback(
-    (signal?: AbortSignal) => {
-      return Promise.all([
-        api.trackers(signal).then(
-          (list) => {
-            setTrackers(list);
-            setError(false);
-          },
-          (err) => {
-            if ((err as Error)?.name !== 'AbortError') setError(true);
-          },
-        ),
-        loadStats(signal),
-      ]);
-    },
-    [loadStats],
-  );
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    load(ctrl.signal);
-    return () => ctrl.abort();
-  }, [load]);
-
-  const refresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
+  const setTrackers = (update: (list: Tracker[]) => Tracker[]) =>
+    queryClient.setQueryData<Tracker[]>(keys.trackers, (list) => list && update(list));
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -75,7 +41,8 @@ export default function Trackers() {
     setCreateError('');
     try {
       const tracker = await api.createTracker(name.trim());
-      setTrackers((list) => [tracker, ...(list ?? [])]);
+      setTrackers((list) => [tracker, ...list]);
+      void trackersChanged();
       setCreatedId(tracker.id);
       setName('');
     } catch (err) {
@@ -85,10 +52,13 @@ export default function Trackers() {
     }
   };
 
-  const replace = (updated: Tracker) => setTrackers((list) => list?.map((t) => (t.id === updated.id ? updated : t)) ?? null);
+  const replace = (updated: Tracker) => {
+    setTrackers((list) => list.map((t) => (t.id === updated.id ? updated : t)));
+    void trackersChanged();
+  };
   const removed = (id: number) => {
-    setTrackers((list) => list?.filter((t) => t.id !== id) ?? null);
-    loadStats(); // les visites du tracker sont supprimées avec lui
+    setTrackers((list) => list.filter((t) => t.id !== id));
+    void trackersChanged(); // les visites du tracker sont supprimées avec lui
   };
 
   const total = (trackers ?? []).reduce((sum, t) => sum + t.total, 0);

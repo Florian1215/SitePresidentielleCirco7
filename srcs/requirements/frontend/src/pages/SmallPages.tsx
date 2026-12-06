@@ -6,6 +6,7 @@ import { hasPerm, login, logout, register, useAuth } from '../lib/auth';
 import { CAMPAIGN } from '../lib/campaign';
 import { useI18n } from '../lib/i18n';
 import type { ActionGroup } from '../lib/models';
+import { useActionGroups } from '../lib/queries';
 import { usePageTitle } from '../lib/title';
 
 /** Mentions légales. */
@@ -91,14 +92,11 @@ export function Login() {
   const [triedRegister, setTriedRegister] = useState(false);
   /** Groupe d'action choisi à l'inscription (obligatoire) : son id, ou '' tant qu'aucun n'est choisi. */
   const [group, setGroup] = useState('');
-  const [groups, setGroups] = useState<ActionGroup[] | null>(null);
+  const groupsQuery = useActionGroups(mode === 'register');
+  const groups = groupsQuery.isError ? [] : (groupsQuery.data ?? null);
   const i18n = useI18n();
 
   // Liste des groupes d'action, chargée à la première ouverture de l'onglet « Créer un compte »
-  useEffect(() => {
-    if (mode !== 'register' || groups) return;
-    api.actionGroups().then(setGroups, () => setGroups([]));
-  }, [mode, groups]);
 
   /** Groupes d'action rangés par pays (dans l'ordre alphabétique des pays, puis des groupes). */
   const groupsByCountry = useMemo(() => {

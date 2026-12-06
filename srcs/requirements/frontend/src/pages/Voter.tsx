@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { CircoMap } from '../components/CircoMap';
 import type { MapLabels, MapPoint } from '../components/CircoMap';
 import { FaqAccordion } from '../components/FaqAccordion';
 import { Photo } from '../components/Photo';
 import { STEP_ICONS } from '../data/step-icons';
-import { api } from '../lib/api';
 import { CAMPAIGN, daysUntil } from '../lib/campaign';
 import { useI18n } from '../lib/i18n';
-import type { FaqEntry, PollingStation } from '../lib/models';
+import type { PollingStation } from '../lib/models';
+import { useFaq, usePollingStations } from '../lib/queries';
 import { usePageTitle } from '../lib/title';
 
 /** Lien, pictogramme et couleur de chaque étape : --c (picto, numéro, bouton) et --c-fond (fond de la carte et du picto). */
@@ -34,12 +34,7 @@ export default function Voter() {
   const t = i18n.d.voter;
 
   // Questions fréquentes (admin Django), dans la langue du site ; à défaut de traduction, en français
-  const [faq, setFaq] = useState<FaqEntry[]>([]);
-  useEffect(() => {
-    const ctrl = new AbortController();
-    api.faq(ctrl.signal).then(setFaq, () => {});
-    return () => ctrl.abort();
-  }, []);
+  const { data: faq = [] } = useFaq();
   const faqItems = faq.map((f) => {
     const q = (i18n.lang === 'en' ? f.question_en : i18n.lang === 'de' ? f.question_de : '') || f.question_fr;
     const a = (i18n.lang === 'en' ? f.answer_en : i18n.lang === 'de' ? f.answer_de : '') || f.answer_fr;
@@ -74,17 +69,8 @@ export default function Voter() {
 
   // ---------- Bureaux de vote (admin Django → Bureaux de vote) ----------
   /** undefined = en cours de chargement. */
-  const [stations, setStations] = useState<PollingStation[] | undefined>(undefined);
-  useEffect(() => {
-    let alive = true;
-    api.pollingStations().then(
-      (s) => alive && setStations(s),
-      () => alive && setStations([]),
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const stationsQuery = usePollingStations();
+  const stations = stationsQuery.isError ? [] : stationsQuery.data;
   const stationPoints = useMemo<StationPoint[]>(
     () => (stations ?? []).map((s) => ({ ...s, href: stationHref(s), station: s })),
     [stations],

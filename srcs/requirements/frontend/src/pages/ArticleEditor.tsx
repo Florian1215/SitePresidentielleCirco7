@@ -7,8 +7,8 @@ import { SignaturePicker } from '../components/SignaturePicker';
 import { api, apiErrorMessage } from '../lib/api';
 import { hasPerm, useAuth } from '../lib/auth';
 import { maxLength, required, useForm } from '../lib/forms';
-import type { ActionGroup, ArticleStatus, Category, Signer, Signers } from '../lib/models';
-import { notifyPendingChanged } from '../lib/pending';
+import type { ArticleStatus, Signer } from '../lib/models';
+import { articleChanged, useActionGroups, useArticle, useCategories, useSigners } from '../lib/queries';
 import { usePageTitle } from '../lib/title';
 
 export default function ArticleEditor() {
@@ -19,7 +19,7 @@ export default function ArticleEditor() {
   const auth = useAuth();
   const me = auth.user;
 
-  const [categories, setCategories] = useState<Category[]>([]);
+  const { data: categories = [] } = useCategories();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -29,7 +29,7 @@ export default function ArticleEditor() {
   const [initialStatus, setInitialStatus] = useState<ArticleStatus | null>(null);
   const wasPublished = initialStatus === 'published';
   /** Signature : comptes auteur·ices et signatures collectives (par défaut, le compte connecté). */
-  const [signers, setSigners] = useState<Signers>({ authors: [], collectives: [] });
+  const signers = useSigners().data ?? { authors: [], collectives: [] };
   const [authors, setAuthors] = useState<Signer[]>(() =>
     !slug && me ? [{ id: me.id, name: [me.first_name, me.last_name].filter(Boolean).join(' ') || me.username }] : [],
   );
@@ -37,8 +37,8 @@ export default function ArticleEditor() {
   /** Groupe d'action lié à l'article ; choix possibles : tous les groupes pour les admins, sinon le sien. */
   const [actionGroup, setActionGroup] = useState<number | null>(null);
   const [linkedGroup, setLinkedGroup] = useState<{ id: number; name: string } | null>(null);
-  const [allGroups, setAllGroups] = useState<ActionGroup[]>([]);
   const anyGroup = !!me && (me.is_admin || hasPerm(me, 'blog.manage_all_articles'));
+  const { data: allGroups = [] } = useActionGroups(anyGroup);
   const coverFile = useRef<File | null>(null);
   const coverInput = useRef<HTMLInputElement>(null);
   /** Image d'origine choisie (avant recadrage), pour pouvoir la recadrer à nouveau. */
@@ -51,28 +51,31 @@ export default function ArticleEditor() {
     { title: [required, maxLength(200)], excerpt: [maxLength(400)], content: [required] },
   );
 
+  // Article à modifier (depuis le cache s'il vient d'être affiché) : le formulaire n'est rempli qu'une fois,
+  // un rechargement en arrière-plan ne doit pas écraser ce qui est en cours de saisie.
+  const articleQuery = useArticle(slug);
+  const filledFor = useRef<string | null>(null);
   useEffect(() => {
-    api.categories().then(setCategories, () => {});
-    api.signers().then(setSigners, () => {});
-    if (anyGroup) api.actionGroups().then(setAllGroups, () => {});
     if (!slug) return;
-    api.article(slug).then(
-      (a) => {
-        if (!a.can_edit) {
-          setLoadError("Vous n'avez pas le droit de modifier cet article.");
-          return;
-        }
-        form.setValues({ title: a.title, excerpt: a.excerpt, content: a.content ?? '', category: a.category, status: a.status });
-        setInitialStatus(a.status);
-        setCurrentCover(a.cover_image);
-        setAuthors(a.authors_detail);
-        setCollectives(a.collectives_detail.map((c) => c.id));
-        setActionGroup(a.action_group);
-        setLinkedGroup(a.action_group_detail);
-      },
-      () => setLoadError('Article introuvable.'),
-    );
-  }, [slug]);
+    if (articleQuery.isError) {
+      setLoadError('Article introuvable.');
+      return;
+    }
+    const a = articleQuery.data;
+    if (!a || filledFor.current === slug) return;
+    filledFor.current = slug;
+    if (!a.can_edit) {
+      setLoadError("Vous n'avez pas le droit de modifier cet article.");
+      return;
+    }
+    form.setValues({ title: a.title, excerpt: a.excerpt, content: a.content ?? '', category: a.category, status: a.status });
+    setInitialStatus(a.status);
+    setCurrentCover(a.cover_image);
+    setAuthors(a.authors_detail);
+    setCollectives(a.collectives_detail.map((c) => c.id));
+    setActionGroup(a.action_group);
+    setLinkedGroup(a.action_group_detail);
+  }, [slug, articleQuery.data, articleQuery.isError]);
 
   /** Image choisie : on l'ouvre aussitôt dans la fenêtre de recadrage. */
   const onCover = (event: ChangeEvent<HTMLInputElement>) => {
@@ -141,7 +144,7 @@ export default function ArticleEditor() {
         slug,
       );
       setSaving(false);
-      notifyPendingChanged();
+      void articleChanged(a);
       navigate(`/blog/${a.slug}`);
     } catch (err) {
       setSaving(false);

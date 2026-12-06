@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApprovalPanel } from '../components/ApprovalPanel';
 import { CommentCount } from '../components/CommentCount';
@@ -8,7 +8,7 @@ import { api, apiErrorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
 import type { Article, ArticleStatus } from '../lib/models';
-import { notifyPendingChanged } from '../lib/pending';
+import { articleChanged, articleRemoved, useAllArticles } from '../lib/queries';
 import { usePageTitle } from '../lib/title';
 
 /** Filtres d'état (paramètre d'adresse ?statut=…). */
@@ -41,17 +41,10 @@ export default function Redaction() {
   const auth = useAuth();
   const mine = auth.canWrite && params.get('moi') === '1';
 
-  const [articles, setArticles] = useState<Article[] | null>(null);
-  const [error, setError] = useState(false);
+  const articlesQuery = useAllArticles();
+  const articles = articlesQuery.data ?? null;
+  const error = articlesQuery.isError;
   const [notice, setNotice] = useState('');
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    api.allArticles(undefined, ctrl.signal).then(setArticles, (err) => {
-      if ((err as Error)?.name !== 'AbortError') setError(true);
-    });
-    return () => ctrl.abort();
-  }, []);
 
   const setParam = (name: string, value: string) =>
     setParams(
@@ -73,19 +66,15 @@ export default function Redaction() {
   const shown = (articles ?? []).filter((a) => (!filter.status || a.status === filter.status) && (!mine || a.is_author));
 
   const replace = (updated: Article, how: 'approved' | 'published' = 'approved') => {
-    setArticles((list) => list?.map((a) => (a.id === updated.id ? updated : a)) ?? null);
+    void articleChanged(updated);
     if (updated.status === 'published')
       setNotice(
         how === 'published'
           ? `🎉 « ${updated.title} » est publié.`
           : `🎉 « ${updated.title} » a reçu ses validations : il est publié.`,
       );
-    notifyPendingChanged();
   };
-  const removed = (id: number) => {
-    setArticles((list) => list?.filter((a) => a.id !== id) ?? null);
-    notifyPendingChanged();
-  };
+  const removed = (slug: string) => void articleRemoved(slug);
 
   return (
     <section className="section-sm">
@@ -150,7 +139,7 @@ export default function Redaction() {
           <ul className="m-0 mt-6 grid list-none grid-cols-4 gap-5 p-0 max-[1180px]:grid-cols-3 max-[860px]:grid-cols-2 max-[560px]:grid-cols-1">
             {shown.map((a) => (
               <li key={a.id}>
-                <ManageCard article={a} onChange={replace} onDeleted={() => removed(a.id)} />
+                <ManageCard article={a} onChange={replace} onDeleted={() => removed(a.slug)} />
               </li>
             ))}
           </ul>

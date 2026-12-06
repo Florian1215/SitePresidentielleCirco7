@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, apiErrorMessage } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import type { Article, ReviewComment, ReviewCommentStatus } from '../lib/models';
+import { keys, queryClient, useArticleComments } from '../lib/queries';
 
 const STATUS_BADGE: Record<ReviewCommentStatus, { label: string; className: string }> = {
   open: { label: 'À traiter', className: 'badge badge-pending' },
@@ -35,18 +36,15 @@ export function ReviewComments({
   onCountsChange: (total: number, open: number) => void;
 }) {
   const i18n = useI18n();
-  const [comments, setComments] = useState<ReviewComment[] | null>(null);
-  const [loadError, setLoadError] = useState(false);
+  const commentsQuery = useArticleComments(a.slug);
+  const comments = commentsQuery.data ?? null;
+  const loadError = commentsQuery.isError;
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    api.articleComments(a.slug).then(setComments, () => setLoadError(true));
-  }, [a.slug]);
-
   const update = (list: ReviewComment[]) => {
-    setComments(list);
+    queryClient.setQueryData(keys.articleComments(a.slug), list);
     onCountsChange(list.length, list.filter((c) => c.status === 'open').length);
   };
 

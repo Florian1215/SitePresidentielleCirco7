@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { CSSProperties, FormEvent, KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 import { FOOTER_ICONS } from '../components/footer-icons';
@@ -6,10 +6,9 @@ import { Photo } from '../components/Photo';
 import { SupportMelenchon } from '../components/SupportMelenchon';
 import { de } from '../i18n/de';
 import { en } from '../i18n/en';
-import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { networkColor } from '../lib/networks';
-import type { EngageForms, SocialLink } from '../lib/models';
+import { useEngageForms, useFooterLinks } from '../lib/queries';
 import { usePageTitle } from '../lib/title';
 
 /** Page « Je soutiens » : suivre la campagne, soutenir Jean-Luc Mélenchon, s'engager. */
@@ -18,14 +17,7 @@ export default function Soutenir() {
   const i18n = useI18n();
   const t = i18n.d.supportPage;
 
-  const [socials, setSocials] = useState<SocialLink[]>([]);
-  useEffect(() => {
-    let alive = true;
-    api.footerLinks().then((links) => alive && setSocials(links.socials));
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const socials = useFooterLinks().data?.socials ?? [];
 
   return (
     <div>
@@ -130,17 +122,11 @@ const MAX_SUGGESTIONS = 8;
 function EngageChooser() {
   const i18n = useI18n();
   const t = i18n.d.supportPage;
-  const [forms, setForms] = useState<EngageForms | null>(null);
+  const forms = useEngageForms().data ?? null;
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   /** Suggestion mise en avant au clavier (-1 : aucune). */
   const [active, setActive] = useState(-1);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    api.engageForms(ctrl.signal).then(setForms, () => {});
-    return () => ctrl.abort();
-  }, []);
 
   /** Villes avec leur nom affiché et tous les noms qui permettent de la trouver. */
   const cities = useMemo(

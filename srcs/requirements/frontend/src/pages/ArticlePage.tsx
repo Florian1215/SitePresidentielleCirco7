@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApprovalPanel } from '../components/ApprovalPanel';
@@ -6,9 +6,9 @@ import { ArticleCard } from '../components/ArticleCard';
 import { CommentCount } from '../components/CommentCount';
 import { ReviewComments } from '../components/ReviewComments';
 import { api, apiErrorMessage } from '../lib/api';
-import { notifyPendingChanged } from '../lib/pending';
 import { useI18n } from '../lib/i18n';
 import type { Article } from '../lib/models';
+import { articleChanged, articleRemoved, keys, queryClient, useArticle, useArticles } from '../lib/queries';
 
 /** --cover-h : hauteur de l'image de couverture. */
 const COVER = { '--cover-h': 'clamp(380px, 58vw, 760px)' } as CSSProperties;
@@ -17,31 +17,15 @@ export default function ArticlePage() {
   const { slug = '' } = useParams();
   const i18n = useI18n();
   const navigate = useNavigate();
-  const [article, setArticle] = useState<Article | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  const articleQuery = useArticle(slug);
+  const article = articleQuery.data ?? null;
+  const notFound = articleQuery.isError;
   const [confirming, setConfirming] = useState(false);
   const [actionError, setActionError] = useState('');
-  const [others, setOthers] = useState<Article[]>([]);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setArticle(null);
-    setNotFound(false);
-    api.article(slug, ctrl.signal).then(setArticle, (err) => {
-      if ((err as Error)?.name !== 'AbortError') setNotFound(true);
-    });
-    return () => ctrl.abort();
-  }, [slug]);
 
   // « Lire aussi » : les articles publiés les plus récents, sans l'article affiché
-  useEffect(() => {
-    const ctrl = new AbortController();
-    api.articles({ status: 'published' }, ctrl.signal).then(
-      (res) => setOthers(res.results.filter((o) => o.slug !== slug).slice(0, 3)),
-      () => setOthers([]),
-    );
-    return () => ctrl.abort();
-  }, [slug]);
+  const latest = useArticles({ status: 'published' }).data;
+  const others = useMemo(() => (latest?.results ?? []).filter((o) => o.slug !== slug).slice(0, 3), [latest, slug]);
 
   // Titre de l'onglet : celui de l'article
   useEffect(() => {
@@ -52,6 +36,7 @@ export default function ArticlePage() {
     try {
       await api.deleteArticle(s);
       navigate('/blog');
+      void articleRemoved(s);
     } catch (err) {
       setActionError(apiErrorMessage(err));
     }
@@ -107,14 +92,7 @@ export default function ArticlePage() {
             </p>
             {a.status === 'pending' && (
               <div className="mb-5">
-                <ApprovalPanel
-                  article={a}
-                  variant="squares"
-                  onApproved={(updated) => {
-                    setArticle(updated);
-                    notifyPendingChanged();
-                  }}
-                />
+                <ApprovalPanel article={a} variant="squares" onApproved={(updated) => void articleChanged(updated)} />
               </div>
             )}
             {showComments && (
@@ -163,9 +141,14 @@ export default function ArticlePage() {
             {showComments && (
               <ReviewComments
                 article={a}
-                onCountsChange={(total, open) =>
-                  setArticle((cur) => cur && { ...cur, comments_count: total, open_comments_count: open })
-                }
+                onCountsChange={(total, open) => {
+                  queryClient.setQueryData<Article>(
+                    keys.article(a.slug),
+                    (cur) => cur && { ...cur, comments_count: total, open_comments_count: open },
+                  );
+                  // Compteurs aussi affichés sur les cartes de l'espace rédaction
+                  void queryClient.invalidateQueries({ queryKey: ['articles', 'all'] });
+                }}
               />
             )}
           </div>

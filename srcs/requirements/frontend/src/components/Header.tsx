@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { logout, openAdmin, useAuth } from '../lib/auth';
-import { refreshPending, refreshPendingMembers, usePendingCount, usePendingMembersCount } from '../lib/pending';
+import { refreshPendingIfStale, usePendingCount, usePendingMembersCount } from '../lib/pending';
 import { useI18n } from '../lib/i18n';
 import { LangSwitch } from './LangSwitch';
 
@@ -40,19 +40,11 @@ export function Header() {
   // Le menu se referme à chaque navigation
   useEffect(() => setOpen(false), [location]);
 
-  // Pastille « À valider » : rafraîchie à chaque changement de page
-  const pending = usePendingCount();
-  const canReview = auth.canReview;
-  useEffect(() => {
-    if (canReview) refreshPending();
-  }, [canReview, location.pathname]);
-
-  // Pastille « Membres » : demandes de compte en attente (administrateur·ices)
-  const pendingMembers = usePendingMembersCount();
-  const canManageMembers = auth.canManageRequests;
-  useEffect(() => {
-    if (canManageMembers) refreshPendingMembers();
-  }, [canManageMembers, location.pathname]);
+  // Pastilles « À valider » et « Membres » (demandes de compte en attente) : depuis le cache,
+  // rafraîchies au changement de page seulement si elles datent de plus d'une minute
+  const pending = usePendingCount(auth.canReview);
+  const pendingMembers = usePendingMembersCount(auth.canManageRequests);
+  useEffect(refreshPendingIfStale, [location.pathname]);
 
   const onLogout = async () => {
     await logout();

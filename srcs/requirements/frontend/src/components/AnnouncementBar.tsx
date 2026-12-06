@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
-import type { Announcement } from '../lib/models';
+import { useAnnouncements } from '../lib/queries';
 
 /** Vitesse de défilement, en pixels par seconde (la même quelle que soit la longueur des messages). */
 const SPEED = 70;
@@ -15,22 +14,11 @@ const SPEED = 70;
  */
 export function AnnouncementBar() {
   const i18n = useI18n();
-  const [items, setItems] = useState<Announcement[]>([]);
+  const { data: items = [] } = useAnnouncements();
   /** Nombre de répétitions des messages dans chaque copie, et durée d'un tour. */
   const [fill, setFill] = useState({ reps: 1, duration: 30 });
   const bar = useRef<HTMLDivElement>(null);
   const copyRef = useRef<HTMLUListElement>(null);
-
-  useEffect(() => {
-    let alive = true;
-    api.announcements().then(
-      (list) => alive && setItems(list),
-      () => {},
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const texts = items.map((a) => (i18n.lang === 'en' ? a.text_en : i18n.lang === 'de' ? a.text_de : '') || a.text_fr);
   const key = texts.join('\n');

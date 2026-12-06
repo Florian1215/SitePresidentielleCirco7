@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { EventCard } from '../components/EventCard';
 import { Photo } from '../components/Photo';
 import { SupportMelenchon } from '../components/SupportMelenchon';
 import { CATEGORY_ICONS } from '../data/category-icons';
-import { api } from '../lib/api';
 import { CAMPAIGN, COUNTRIES, daysUntil } from '../lib/campaign';
 import { useI18n } from '../lib/i18n';
-import type { CampaignEvent } from '../lib/models';
+import { useEvents } from '../lib/queries';
 import { useProgramme } from '../lib/programme';
 import { usePageTitle } from '../lib/title';
 
@@ -49,14 +48,7 @@ export default function Home() {
 
   const posters = t.posters.map((p, i) => ({ ...p, slug: POSTER_SLUGS[i] }));
 
-  const [events, setEvents] = useState<CampaignEvent[]>([]);
-  useEffect(() => {
-    let alive = true;
-    api.events().then((e) => alive && setEvents(e));
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const { data: events = [] } = useEvents();
 
   /** Bandeau : la date en grand, le nombre de jours restants en petit. */
   const keyDates = useMemo(() => {

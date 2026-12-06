@@ -1,8 +1,10 @@
 import './index.css';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { restoreAuth } from './lib/auth';
+import { queryClient } from './lib/queries';
 import { initLang } from './lib/i18n';
 import { recordVisit } from './lib/tracker';
 
@@ -14,8 +16,10 @@ initLang();
 // (immédiat sans jeton enregistré).
 restoreAuth().finally(() => {
   createRoot(document.getElementById('root')!).render(
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>,
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </QueryClientProvider>,
   );
 });

@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { api } from '../lib/api';
 import { CAMPAIGN } from '../lib/campaign';
 import { useI18n } from '../lib/i18n';
-import type { FooterLinks } from '../lib/models';
+import { useFooterLinks } from '../lib/queries';
 import { FOOTER_ICONS } from './footer-icons';
 import type { SvgIcon } from './footer-icons';
 
@@ -26,15 +24,7 @@ export function Footer() {
   const i18n = useI18n();
   const t = i18n.d.footer;
   const c = CAMPAIGN;
-  const [l, setLinks] = useState<FooterLinks>({ friend_sites: [], socials: [] });
-
-  useEffect(() => {
-    let alive = true;
-    api.footerLinks().then((links) => alive && setLinks(links));
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const l = useFooterLinks().data ?? { friend_sites: [], socials: [] };
 
   return (
     <footer className="bg-violet pt-12 pb-6 text-creme [&_a]:text-creme [&_a]:no-underline [&_a:hover]:text-jaune [&_a:hover]:underline [&_ul]:m-0 [&_ul]:list-none [&_ul]:p-0">

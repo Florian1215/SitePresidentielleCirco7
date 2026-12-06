@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ArticleCard } from '../components/ArticleCard';
 import { CalendarIcon, CalendarSubscribeDialog } from '../components/CalendarSubscribe';
@@ -7,12 +7,12 @@ import { CircoMap } from '../components/CircoMap';
 import type { MapLabels, MapPoint } from '../components/CircoMap';
 import { Photo } from '../components/Photo';
 import { ELUS } from '../data/elus';
-import { api } from '../lib/api';
 import { CAMPAIGN, COUNTRIES } from '../lib/campaign';
 import { useI18n } from '../lib/i18n';
 import { FOOTER_ICONS } from '../components/footer-icons';
 import { networkColor, networkName } from '../lib/networks';
-import type { ActionGroup, Article } from '../lib/models';
+import type { ActionGroup } from '../lib/models';
+import { useActionGroups, useArticles } from '../lib/queries';
 import { usePageTitle } from '../lib/title';
 
 /** Catégorie d'articles affichée en bas de page (slug de la catégorie « Actions des élus »). */
@@ -65,31 +65,17 @@ export default function Circonscription() {
   const i18n = useI18n();
   const t = i18n.d.circo;
 
-  const [groups, setGroups] = useState<ActionGroup[]>([]);
+  const { data: groups = [] } = useActionGroups();
   /** Calendrier dont la fenêtre « S'abonner » est ouverte. */
   const [feed, setFeed] = useState<CalendarFeed | null>(null);
   const openFeed = (g: ActionGroup) => g.calendar_slug && setFeed({ city: g.calendar_city, slug: g.calendar_slug });
-  useEffect(() => {
-    let alive = true;
-    api.actionGroups().then(
-      (g) => alive && setGroups(g),
-      () => {},
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   // Articles publiés de la catégorie « Actions des élus » (les 3 plus récents)
-  const [elusArticles, setElusArticles] = useState<Article[]>([]);
-  useEffect(() => {
-    const ctrl = new AbortController();
-    api.articles({ category: ELUS_CATEGORY }, ctrl.signal).then(
-      (res) => setElusArticles(res.results.filter((a) => a.status === 'published').slice(0, 3)),
-      () => {},
-    );
-    return () => ctrl.abort();
-  }, []);
+  const elusQuery = useArticles({ category: ELUS_CATEGORY });
+  const elusArticles = useMemo(
+    () => (elusQuery.data?.results ?? []).filter((a) => a.status === 'published').slice(0, 3),
+    [elusQuery.data],
+  );
 
   const points = useMemo<GroupPoint[]>(() => groups.map((g) => ({ ...g, href: `/groupes/${g.slug}`, group: g })), [groups]);
 

@@ -1,33 +1,24 @@
-import { api } from './api';
-import { createStore, useStore } from './store';
+import { keys, queryClient, useAllArticles, useMembers } from './queries';
 
-/** Nombre d'articles « À valider » que le compte connecté peut valider (pastille de la barre noire). */
-const pendingStore = createStore<number>(0);
+/**
+ * Pastilles de la barre noire, calculées à partir du cache partagé : la liste « À valider » et celle des membres
+ * sont les mêmes requêtes que celles des pages Articles et Membres, et sont invalidées après chaque modification.
+ */
 
-export async function refreshPending() {
-  try {
-    const list = await api.pendingArticles();
-    pendingStore.set(list.filter((a) => a.can_approve).length);
-  } catch {
-    /* pastille simplement non mise à jour */
-  }
+/** Nombre d'articles « À valider » que le compte connecté peut valider. */
+export function usePendingCount(enabled: boolean) {
+  const { data } = useAllArticles('pending', enabled);
+  return enabled ? (data?.filter((a) => a.can_approve).length ?? 0) : 0;
 }
 
-/** À appeler après une validation, une soumission ou une modification d'article. */
-export const notifyPendingChanged = () => void refreshPending();
-
-export const usePendingCount = () => useStore(pendingStore);
-
-/** Nombre de demandes de compte en attente (pastille « Membres », administrateur·ices). */
-const pendingMembersStore = createStore<number>(0);
-
-export async function refreshPendingMembers() {
-  try {
-    const list = await api.members();
-    pendingMembersStore.set(list.filter((m) => m.status === 'pending').length);
-  } catch {
-    /* pastille simplement non mise à jour */
-  }
+/** Nombre de demandes de compte en attente (administrateur·ices, gestionnaires de GA). */
+export function usePendingMembersCount(enabled: boolean) {
+  const { data } = useMembers(enabled);
+  return enabled ? (data?.filter((m) => m.status === 'pending').length ?? 0) : 0;
 }
 
-export const usePendingMembersCount = () => useStore(pendingMembersStore);
+/** À chaque changement de page : on ne recharge les pastilles que si leurs données ont plus d'une minute. */
+export function refreshPendingIfStale() {
+  for (const queryKey of [keys.allArticles('pending'), keys.members])
+    void queryClient.refetchQueries({ queryKey, type: 'active', stale: true });
+}

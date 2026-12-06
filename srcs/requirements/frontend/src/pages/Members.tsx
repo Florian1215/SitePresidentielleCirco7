@@ -3,7 +3,7 @@ import { api, apiErrorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
 import type { Member, MemberRole, MemberStatus } from '../lib/models';
-import { refreshPendingMembers } from '../lib/pending';
+import { keys, membersChanged, queryClient, useMembers } from '../lib/queries';
 import { usePageTitle } from '../lib/title';
 
 /** Les droits attribuables (un·e gestionnaire de GA ne donne que « Membre » ou « Relecteur·ice »). */
@@ -61,16 +61,9 @@ export default function Members() {
   usePageTitle('Membres — espace rédaction');
   const i18n = useI18n();
   const [query, setQuery] = useState('');
-  const [members, setMembers] = useState<Member[] | null>(null);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    api.members(ctrl.signal).then(setMembers, (err) => {
-      if ((err as Error)?.name !== 'AbortError') setError(true);
-    });
-    return () => ctrl.abort();
-  }, []);
+  const membersQuery = useMembers();
+  const members = membersQuery.data ?? null;
+  const error = membersQuery.isError;
 
   const q = fold(query.trim());
   // Tri stable : l'ordre du serveur (comptes les plus récents d'abord) est conservé dans chaque statut
@@ -97,13 +90,14 @@ export default function Members() {
       .sort((a, b) => (!a.group ? 1 : !b.group ? -1 : i18n.compare(a.group.name, b.group.name)));
   }, [shown, i18n]);
 
+  // Mise à jour immédiate de la liste en cache, puis rechargement (pastille « Membres », auteur·ices de l'éditeur)
   const replace = (updated: Member) => {
-    setMembers((list) => list?.map((m) => (m.id === updated.id ? updated : m)) ?? null);
-    refreshPendingMembers();
+    queryClient.setQueryData<Member[]>(keys.members, (list) => list?.map((m) => (m.id === updated.id ? updated : m)));
+    void membersChanged();
   };
   const removed = (id: number) => {
-    setMembers((list) => list?.filter((m) => m.id !== id) ?? null);
-    refreshPendingMembers();
+    queryClient.setQueryData<Member[]>(keys.members, (list) => list?.filter((m) => m.id !== id));
+    void membersChanged();
   };
 
   return (
