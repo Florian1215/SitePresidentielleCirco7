@@ -177,7 +177,8 @@ class ArticleSerializer(serializers.ModelSerializer):
 
     def get_action_group_detail(self, obj):
         g = obj.action_group
-        return {"id": g.id, "slug": g.slug, "name": g.name} if g else None
+        # Logo : visuel de story de l'article (null : pas de logo, celui de Circo 7)
+        return {"id": g.id, "slug": g.slug, "name": g.name, "logo": g.logo.url if g.logo else None} if g else None
 
     def validate_action_group(self, value):
         """Les admins (et éditeur·ices) lient l'article à n'importe quel groupe ; les autres, à leur propre groupe."""

@@ -5,7 +5,9 @@ import { ApprovalPanel } from '../components/ApprovalPanel';
 import { ArticleCard } from '../components/ArticleCard';
 import { CommentCount } from '../components/CommentCount';
 import { ReviewComments } from '../components/ReviewComments';
+import { ShareArticle } from '../components/ShareArticle';
 import { api, apiErrorMessage } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
 import type { Article } from '../lib/models';
 import { articleChanged, articleRemoved, keys, queryClient, useArticle, useArticles } from '../lib/queries';
@@ -17,6 +19,7 @@ export default function ArticlePage() {
   const { slug = '' } = useParams();
   const i18n = useI18n();
   const navigate = useNavigate();
+  const { isLoggedIn } = useAuth();
   const articleQuery = useArticle(slug);
   const article = articleQuery.data ?? null;
   const notFound = articleQuery.isError;
@@ -47,6 +50,8 @@ export default function ArticlePage() {
     /** Commentaires de relecture : pour qui peut les voir, sur un article pas encore publié (ou déjà commenté). */
     const showComments = a.comments_count !== null && (a.status !== 'published' || a.comments_count > 0);
     const cover = !!a.cover_image;
+    /** « Partager » : comptes connectés, article publié (un lien vers un brouillon ne s'ouvrirait pas). */
+    const canShare = isLoggedIn && a.status === 'published';
     return (
       <article>
         {/* En-tête : sans image, simple bandeau ; avec image, l'image en fond qui se fond vers le texte */}
@@ -100,9 +105,10 @@ export default function ArticlePage() {
                 <CommentCount slug={a.slug} total={a.comments_count ?? 0} open={a.open_comments_count ?? 0} />
               </p>
             )}
-            {(a.can_edit || a.can_delete) && (
+            {(canShare || a.can_edit || a.can_delete) && (
               <>
                 <div className="btn-row">
+                  {canShare && <ShareArticle article={a} />}
                   {a.can_edit && (
                     <Link to={`/blog/${a.slug}/modifier`} className="btn btn-sm">
                       Modifier

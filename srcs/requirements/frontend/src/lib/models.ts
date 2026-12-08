@@ -129,7 +129,7 @@ export interface Article {
   category_detail: Category | null;
   /** Groupe d'action au nom duquel l'article est publié (affiché sur la page du groupe). */
   action_group: number | null;
-  action_group_detail: { id: number; slug: string; name: string } | null;
+  action_group_detail: { id: number; slug: string; name: string; logo: string | null } | null;
   /** Signature affichée (« Berlin Insoumise, Alice et Bob »). */
   author_name: string;
   authors_detail: Signer[];
