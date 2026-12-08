@@ -317,12 +317,19 @@ class SignupForm(models.Model):
     La ligne « Par défaut » (ville vide) sert pour « Autre ville » et pour les villes sans formulaire."""
 
     DEFAULT = ""
+    LANGS = ("fr", "en", "de")
     city = models.CharField(
         "ville", max_length=40, unique=True, blank=True,
         help_text="Nom de la ville, en toutes lettres (ex. Berlin). Laisser vide pour le formulaire par défaut "
         "(autre ville, ou ville sans formulaire).",
     )
-    url = models.URLField("formulaire Zetkin", help_text="Ex. https://app.zetkin.org/o/1030/surveys/1234")
+    url = models.URLField("formulaire Zetkin (français)", help_text="Ex. https://app.zetkin.org/o/1030/surveys/1234")
+    url_en = models.URLField(
+        "formulaire Zetkin (anglais)", blank=True, help_text="Vide : le formulaire en français.",
+    )
+    url_de = models.URLField(
+        "formulaire Zetkin (allemand)", blank=True, help_text="Vide : le formulaire en français.",
+    )
     #: Les réponses envoyées avant (formulaire tout juste ajouté ou changé) ne sont pas signalées
     updated_at = models.DateTimeField("modifié le", auto_now=True)
 
@@ -337,6 +344,17 @@ class SignupForm(models.Model):
     def save(self, *args, **kwargs):
         self.clean()
         super().save(*args, **kwargs)
+
+    def url_for(self, lang):
+        """Formulaire dans cette langue (fr, en, de) ; sans formulaire dans la langue : celui en français."""
+        return (getattr(self, f"url_{lang}", "") if lang != "fr" else "") or self.url
+
+    def urls(self):
+        return {lang: self.url_for(lang) for lang in self.LANGS}
+
+    def all_urls(self):
+        """Toutes les adresses renseignées (français, anglais, allemand), sans doublon."""
+        return list(dict.fromkeys(u for u in (self.url, self.url_en, self.url_de) if u))
 
     def __str__(self):
         return self.city or "Par défaut"

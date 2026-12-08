@@ -149,8 +149,8 @@ export default function GroupPage() {
               )}
 
               <div className="btn-row mt-8">
-                {g.engage_url && (
-                  <a href={g.engage_url} target="_blank" rel="noopener" className="btn btn-rouge">
+                {g.engage_urls && (
+                  <a href={g.engage_urls[i18n.lang]} target="_blank" rel="noopener" className="btn btn-rouge">
                     {(i18n.lang === 'en' ? g.engage_label_en : i18n.lang === 'de' ? g.engage_label_de : g.engage_label_fr) ||
                       t.engage}{' '}
                     <span aria-hidden="true">↗</span>
@@ -647,8 +647,15 @@ const ENGAGE_LABELS: { field: EngageLabelField; label: string; fallback: string 
   { field: 'engage_label_de', label: 'Allemand', fallback: de.groupPage.engage },
 ];
 
+/** Adresse du formulaire dans chaque langue : le français sert aussi aux langues sans formulaire. */
+const ENGAGE_URLS: { field: 'url' | 'url_en' | 'url_de'; lang: Lang; label: string }[] = [
+  { field: 'url', lang: 'fr', label: 'Français' },
+  { field: 'url_en', lang: 'en', label: 'Anglais' },
+  { field: 'url_de', lang: 'de', label: 'Allemand' },
+];
+
 function EngageEditor({ group, onSaved, onDone }: EditorProps) {
-  const [url, setUrl] = useState(group.engage_url_is_default ? '' : (group.engage_url ?? ''));
+  const [urls, setUrls] = useState(group.engage_form ?? { url: '', url_en: '', url_de: '' });
   const [labels, setLabels] = useState({
     engage_label_fr: group.engage_label_fr,
     engage_label_en: group.engage_label_en,
@@ -670,7 +677,8 @@ function EngageEditor({ group, onSaved, onDone }: EditorProps) {
           // Réglage du compte connecté seulement
           ...(group.notifications ? { survey_emails: surveyEmails } : {}),
         };
-        save(city ? { engage_url: url.trim(), ...texts } : texts);
+        const engage = { engage_url: urls.url.trim(), engage_url_en: urls.url_en.trim(), engage_url_de: urls.url_de.trim() };
+        save(city ? { ...engage, ...texts } : texts);
       }}
       className="grid gap-3"
     >
@@ -679,8 +687,9 @@ function EngageEditor({ group, onSaved, onDone }: EditorProps) {
         {city ? (
           <p className="m-0 text-[14px] text-texte">
             Formulaire (Zetkin…) ouvert par le bouton « Je m’engage » de cette page, et sur la page « Je soutiens » quand une
-            personne choisit <strong>{city}</strong>. Il est partagé par tous les groupes de {city}. Laissez vide pour utiliser le
-            formulaire par défaut de la campagne.
+            personne choisit <strong>{city}</strong>. Il est partagé par tous les groupes de {city}. Un formulaire par langue du
+            site : sans formulaire en anglais ou en allemand, c’est celui en français qui s’ouvre. Laissez tout vide pour utiliser
+            le formulaire par défaut de la campagne.
           </p>
         ) : (
           <p className="m-0 text-[14px] text-texte">
@@ -710,20 +719,28 @@ function EngageEditor({ group, onSaved, onDone }: EditorProps) {
         <span className="text-[13px] text-texte">Un champ laissé vide affiche le texte par défaut.</span>
       </fieldset>
       {city && (
-        <div className="field m-0">
-          <label htmlFor="engage-url">Adresse du formulaire</label>
-          <input
-            id="engage-url"
-            type="url"
-            placeholder={
-              group.engage_url_is_default && group.engage_url
-                ? `Par défaut : ${group.engage_url}`
-                : 'https://app.zetkin.org/o/…/surveys/…'
-            }
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-          />
-        </div>
+        <fieldset className="m-0 grid gap-3 border-0 p-0">
+          <legend className="mb-2 p-0 font-bold">Adresse du formulaire</legend>
+          {ENGAGE_URLS.map((u) => (
+            <div key={u.field} className="field m-0">
+              <label htmlFor={`engage-${u.field}`}>{u.label}</label>
+              <input
+                id={`engage-${u.field}`}
+                type="url"
+                required={u.lang === 'fr' && !!(urls.url_en.trim() || urls.url_de.trim())}
+                placeholder={
+                  u.lang !== 'fr'
+                    ? 'Vide : le formulaire en français'
+                    : group.engage_url_is_default && group.engage_urls
+                      ? `Par défaut : ${group.engage_urls.fr}`
+                      : 'https://app.zetkin.org/o/…/surveys/…'
+                }
+                value={urls[u.field]}
+                onChange={(e) => setUrls({ ...urls, [u.field]: e.target.value })}
+              />
+            </div>
+          ))}
+        </fieldset>
       )}
       {group.notifications && city && (
         <label className="inline-flex items-center gap-2 text-[15px]">

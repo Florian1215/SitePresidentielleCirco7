@@ -296,10 +296,10 @@ class AccountAdmin(DjangoUserAdmin):
 class SignupFormAdmin(admin.ModelAdmin):
     """Bouton « Je m'engage » : ville choisie → formulaire Zetkin. Sans ligne pour une ville : la ligne « Par défaut »."""
 
-    list_display = ["__str__", "url"]
+    list_display = ["__str__", "url", "url_en", "url_de"]
     list_display_links = ["__str__"]
-    list_editable = ["url"]
-    search_fields = ["city", "url"]
+    list_editable = ["url", "url_en", "url_de"]
+    search_fields = ["city", "url", "url_en", "url_de"]
 
 
 @admin.register(Tracker)

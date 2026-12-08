@@ -1,7 +1,7 @@
 """Page d'un groupe d'action (/groupes/<id>) : lecture publique, modification par ses membres et les admins.
 
 GET    /api/action-groups/<id|slug>/            fiche complète (réseaux, présentation, photos, événements à venir…)
-PATCH  /api/action-groups/<id>/                 {description?, links?, engage_url?, engage_label_fr|en|de?,
+PATCH  /api/action-groups/<id>/                 {description?, links?, engage_url?, engage_url_en|de?, engage_label_fr|en|de?,
                                                  survey_emails?, signup_digest_days? (1, 3, 7 ; 0 : jamais)}
        survey_emails / signup_digest_days : notifications du compte connecté seulement (gestionnaire de ce groupe)
 POST   /api/action-groups/<id>/photos/          multipart {image, caption?}
@@ -11,7 +11,8 @@ DELETE /api/action-groups/<id>/photos/<pid>/
 POST   /api/action-groups/<id>/visit/           {lang, referrer?, utm_source?} : visite de la page (public)
 
 Le lien « Je m'engage » est celui de la ville de l'agenda du groupe (Formulaires « Je m'engage », page « Je soutiens ») :
-les groupes d'une même ville partagent donc ce lien.
+les groupes d'une même ville partagent donc ce lien. Un formulaire par langue (français, anglais, allemand) :
+sans formulaire dans la langue de la page, le bouton mène au formulaire en français.
 """
 
 from datetime import timedelta
@@ -40,6 +41,8 @@ from .trackers import classify_source
 MAX_PHOTOS = 30
 MAX_LINKS = 15
 NETWORKS = {code for code, _ in SocialLink.NETWORKS}
+#: Champ de l'API → champ du formulaire « Je m'engage » (SignupForm), une adresse par langue
+ENGAGE_URL_FIELDS = {"engage_url": "url", "engage_url_en": "url_en", "engage_url_de": "url_de"}
 
 
 def photo_payload(photo):
@@ -65,7 +68,8 @@ def group_payload(group, user):
     can_edit = bool(user and user.is_authenticated and can_edit_group(user, group))
     data = ActionGroupSerializer(group).data
     form = engage_form(group)
-    default = SignupForm.objects.filter(city=SignupForm.DEFAULT).values_list("url", flat=True).first()
+    default = SignupForm.objects.filter(city=SignupForm.DEFAULT).first()
+    shown = form or default
     city = group.calendar_city
     events = ZetkinEvent.objects.upcoming().filter(city__iexact=city)[:12] if city else []
     data.update({
@@ -74,9 +78,12 @@ def group_payload(group, user):
         "cover": group.cover.url if group.cover else None,
         "photos": [photo_payload(p) for p in group.photos.all()],
         "events": [e.as_dict() for e in events],
-        # Lien du bouton « Je m'engage » : celui de la ville, sinon le formulaire par défaut
-        "engage_url": form.url if form else default,
+        # Lien du bouton « Je m'engage » dans chaque langue : formulaire de la ville, sinon le formulaire par défaut ;
+        # sans formulaire dans une langue, celui en français (null : aucun formulaire)
+        "engage_urls": shown.urls() if shown else None,
         "engage_url_is_default": form is None,
+        # Formulaire de la ville tel que saisi (panneau de modification ; null : formulaire par défaut)
+        "engage_form": {"url": form.url, "url_en": form.url_en, "url_de": form.url_de} if form and can_edit else None,
         # Texte du bouton dans chaque langue (vide : « Je m'engage », traduit par le site)
         "engage_label_fr": group.engage_label_fr,
         "engage_label_en": group.engage_label_en,
@@ -122,6 +129,9 @@ class GroupUpdateSerializer(serializers.Serializer):
     links = LinkSerializer(many=True, required=False)
     #: Vide : la ville revient au formulaire par défaut
     engage_url = serializers.URLField(max_length=200, allow_blank=True, required=False)
+    #: Formulaire en anglais, en allemand (vide : celui en français)
+    engage_url_en = serializers.URLField(max_length=200, allow_blank=True, required=False)
+    engage_url_de = serializers.URLField(max_length=200, allow_blank=True, required=False)
     #: Texte du bouton « Je m'engage » dans chaque langue (vide : texte par défaut du site)
     engage_label_fr = serializers.CharField(max_length=40, allow_blank=True, required=False, trim_whitespace=True)
     engage_label_en = serializers.CharField(max_length=40, allow_blank=True, required=False, trim_whitespace=True)
@@ -134,6 +144,14 @@ class GroupUpdateSerializer(serializers.Serializer):
         if len(value) > MAX_LINKS:
             raise serializers.ValidationError(f"{MAX_LINKS} réseaux au maximum.")
         return value
+
+    def validate(self, attrs):
+        others = [attrs.get("engage_url_en"), attrs.get("engage_url_de")]
+        if any(others) and not attrs.get("engage_url"):
+            raise serializers.ValidationError(
+                {"engage_url": ["Le formulaire en français est obligatoire : il sert aussi pour les autres langues."]}
+            )
+        return attrs
 
 
 def get_group(request, pk, *, edit=False):
@@ -171,7 +189,7 @@ class ActionGroupDetailView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         city = group.calendar_city
-        if "engage_url" in data and not city:
+        if any(f in data for f in ENGAGE_URL_FIELDS) and not city:
             return Response(
                 {"engage_url": ["Ce groupe n'a pas de ville d'agenda : un·e admin doit en choisir une."]},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -205,12 +223,15 @@ class ActionGroupDetailView(APIView):
                 )
             if "engage_url" in data:
                 form = engage_form(group)
-                if data["engage_url"]:
+                # Langue non envoyée : son adresse ne change pas
+                urls = {model: data.get(field, getattr(form, model, "")) for field, model in ENGAGE_URL_FIELDS.items()}
+                if urls["url"]:
                     if form:
-                        form.url = data["engage_url"]
-                        form.save(update_fields=["url", "updated_at"])
+                        for model, url in urls.items():
+                            setattr(form, model, url)
+                        form.save(update_fields=[*urls, "updated_at"])
                     else:
-                        SignupForm.objects.create(city=city, url=data["engage_url"])
+                        SignupForm.objects.create(city=city, **urls)
                 elif form:
                     form.delete()
 

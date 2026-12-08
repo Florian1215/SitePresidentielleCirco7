@@ -361,6 +361,8 @@ export const api = {
       description?: string;
       links?: ActionGroupLink[];
       engage_url?: string;
+      engage_url_en?: string;
+      engage_url_de?: string;
     } & Partial<Record<EngageLabelField, string>> &
       Partial<GroupNotifications>,
   ) {

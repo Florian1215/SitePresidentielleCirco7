@@ -1,3 +1,5 @@
+import type { Lang } from './i18n';
+
 export interface User {
   id: number;
   username: string;
@@ -62,10 +64,13 @@ export interface Tracker {
   can_edit: boolean;
 }
 
+/** Adresse d'un formulaire « Je m'engage » dans chaque langue (celle en français quand il n'y en a pas dans la langue). */
+export type EngageUrls = Record<Lang, string>;
+
 /** « Je m'engage » : formulaire Zetkin de chaque ville, et formulaire par défaut (admin Django ; null s'il n'y en a pas). */
 export interface EngageForms {
-  default_url: string | null;
-  cities: { name: string; url: string | null }[];
+  default_urls: EngageUrls | null;
+  cities: { name: string; urls: EngageUrls | null }[];
 }
 
 /** Statistiques des visites (page « Trackers »). */
@@ -258,9 +263,11 @@ export interface ActionGroupDetail extends ActionGroup {
   photos: GroupPhoto[];
   /** Prochains événements de la ville de l'agenda du groupe. */
   events: CampaignEvent[];
-  /** Lien du bouton « Je m'engage » : formulaire de la ville du groupe, sinon formulaire par défaut (null : aucun). */
-  engage_url: string | null;
+  /** Lien du bouton « Je m'engage » dans chaque langue : formulaire de la ville du groupe, sinon formulaire par défaut (null : aucun). */
+  engage_urls: EngageUrls | null;
   engage_url_is_default: boolean;
+  /** Formulaire de la ville tel que saisi, pour le modifier (null : formulaire par défaut, ou pas le droit de modifier). */
+  engage_form: { url: string; url_en: string; url_de: string } | null;
   /** Texte du bouton « Je m'engage » dans chaque langue (vide : texte par défaut du site). */
   engage_label_fr: string;
   engage_label_en: string;

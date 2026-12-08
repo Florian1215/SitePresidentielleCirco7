@@ -1,7 +1,7 @@
 """Notifications aux groupes d'action : réponses aux formulaires et inscriptions aux événements (données Zetkin).
 
 sync_activity (toutes les heures, tâche core.tasks.sync_zetkin_activity)
-  - formulaires : pour chaque formulaire « Je m'engage » (table SignupForm), lit ses réponses dans Zetkin.
+  - formulaires : pour chaque formulaire « Je m'engage » (table SignupForm, dans chaque langue), lit ses réponses dans Zetkin.
     Chaque nouvelle réponse → un email aux gestionnaires des groupes d'action dont la page affiche ce formulaire
     (groupes de la ville du formulaire), sauf celles et ceux qui ont coupé ces emails. Formulaire par défaut, ou ville sans gestionnaire → admins du site.
   - événements : pour chaque événement à venir de l'agenda, enregistre les personnes inscrites (table EventSignup).
@@ -92,9 +92,10 @@ def survey_link(survey, campaigns):
 def sync_submissions():
     forms = {}
     for form in SignupForm.objects.all():
-        sid = survey_id(form.url)
-        if sid:
-            forms.setdefault(sid, form)  # même formulaire pour deux villes : la première
+        for url in form.all_urls():  # formulaire de chaque langue (français, anglais, allemand)
+            sid = survey_id(url)
+            if sid:
+                forms.setdefault(sid, form)  # même formulaire pour deux villes : la première
     if not forms:
         return {"submissions": 0, "notified": 0}
     try:

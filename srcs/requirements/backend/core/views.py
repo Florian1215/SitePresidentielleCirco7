@@ -200,15 +200,16 @@ class EngageFormsView(APIView):
     authentication_classes = []
 
     def get(self, request):
-        forms = dict(SignupForm.objects.values_list("city", "url"))
+        # Adresse dans chaque langue (fr, en, de) ; sans formulaire dans une langue : celui en français
+        forms = {form.city: form.urls() for form in SignupForm.objects.all()}
         default = forms.pop(SignupForm.DEFAULT, None)  # null : aucun formulaire par défaut dans l'admin
         # Villes de l'agenda, plus celles saisies librement dans l'admin (même nom à la casse près = même ville)
-        by_key = {name.casefold(): url for name, url in forms.items()}
+        by_key = {name.casefold(): urls for name, urls in forms.items()}
         known = {name.casefold() for name in CITIES}
         names = [*CITIES, *(name for name in forms if name.casefold() not in known)]
         return Response({
-            "default_url": default,
-            "cities": [{"name": name, "url": by_key.get(name.casefold()) or default} for name in names],
+            "default_urls": default,
+            "cities": [{"name": name, "urls": by_key.get(name.casefold()) or default} for name in names],
         })
 
 

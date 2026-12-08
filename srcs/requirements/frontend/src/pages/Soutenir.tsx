@@ -150,7 +150,8 @@ function EngageChooser() {
 
   /** Ville reconnue dans le texte tapé (nom exact, dans l'une des langues). */
   const match = query ? cities.find((c) => c.keys.includes(query)) : undefined;
-  const target = !query ? null : (match?.url ?? forms?.default_url ?? null);
+  // Formulaire dans la langue du site (celui en français s'il n'y en a pas dans cette langue)
+  const target = !query ? null : ((match?.urls ?? forms?.default_urls)?.[i18n.lang] ?? null);
   const showList = open && suggestions.length > 0 && !(suggestions.length === 1 && suggestions[0] === match);
 
   const choose = (label: string) => {
