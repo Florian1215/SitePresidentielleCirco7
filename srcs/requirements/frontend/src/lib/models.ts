@@ -123,6 +123,8 @@ export interface Article {
   title: string;
   slug: string;
   excerpt: string;
+  /** Langue dans laquelle l'article est écrit. */
+  language: Lang;
   content?: string;
   cover_image: string | null;
   category: number | null;

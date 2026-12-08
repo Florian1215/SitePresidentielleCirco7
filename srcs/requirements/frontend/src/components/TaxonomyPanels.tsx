@@ -29,6 +29,8 @@ export function TaxonomyPanels() {
       <h2 className="mb-6 text-[clamp(26px,3vw,34px)]">Catégories et auteurs</h2>
       <div className="grid grid-cols-2 items-start gap-8 max-[900px]:grid-cols-1">
         {auth.hasPerm('blog.change_collectiveauthor') && (
+          // Ancres : boutons « Modifier » de l'éditeur d'article
+          <div id="signatures-collectives" className="scroll-mt-24">
           <NamedList<Item>
             title="Signatures collectives"
             intro="Auteurs « généraux » proposés dans l'éditeur, pour signer les annonces communes."
@@ -48,8 +50,10 @@ export function TaxonomyPanels() {
             rename={(item, name) => api.renameCollectiveAuthor(item.id, name)}
             remove={(item) => api.deleteCollectiveAuthor(item.id)}
           />
+          </div>
         )}
         {auth.hasPerm('blog.change_category') && (
+          <div id="categories" className="scroll-mt-24">
           <NamedList<Item & { slug: string }>
             title="Catégories"
             intro="Thèmes des articles, utilisés comme filtres sur la page Actualités."
@@ -65,6 +69,7 @@ export function TaxonomyPanels() {
             rename={(item, name) => api.renameCategory(item.slug, name)}
             remove={(item) => api.deleteCategory(item.slug)}
           />
+          </div>
         )}
       </div>
     </section>

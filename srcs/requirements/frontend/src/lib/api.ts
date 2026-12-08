@@ -2,6 +2,7 @@ import { fr } from '../i18n/fr';
 import type { Dict } from '../i18n/fr';
 import { authStore, clearAuth } from './auth';
 import { langStore } from './i18n';
+import type { Lang } from './i18n';
 import type {
   ActionGroup,
   ActionGroupDetail,
@@ -100,6 +101,8 @@ export interface ArticleQuery {
 export interface ArticlePayload {
   title: string;
   excerpt: string;
+  /** Langue de l'article. */
+  language: Lang;
   content: string;
   category: number | null;
   /** Groupe d'action lié (null : aucun). */
@@ -143,6 +146,7 @@ export const api = {
     const body = new FormData();
     body.append('title', data.title);
     body.append('excerpt', data.excerpt);
+    body.append('language', data.language);
     body.append('content', data.content);
     body.append('category', data.category === null ? '' : String(data.category));
     if (data.actionGroup !== undefined) body.append('action_group', data.actionGroup === null ? '' : String(data.actionGroup));

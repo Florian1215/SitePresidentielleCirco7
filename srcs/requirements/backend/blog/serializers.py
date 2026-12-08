@@ -163,7 +163,7 @@ class ArticleSerializer(serializers.ModelSerializer):
     class Meta:
         model = Article
         fields = [
-            "id", "title", "slug", "excerpt", "content", "cover_image", "remove_cover",
+            "id", "title", "slug", "excerpt", "language", "content", "cover_image", "remove_cover",
             "category", "category_detail", "action_group", "action_group_detail", "author_name", "status",
             "published_at", "created_at", "updated_at", "can_edit", "can_delete",
             "approvals", "approvals_required", "can_approve", "is_author",

@@ -22,6 +22,8 @@ DEFAULT_DESCRIPTION = (
     "d'Europe centrale et des Balkans."
 )
 DEFAULT_IMAGE = "/brand/circo7-share.jpg"
+#: Langue de l'article → og:locale
+OG_LOCALES = {"fr": "fr_FR", "en": "en_GB", "de": "de_DE"}
 
 
 def site_url(request):
@@ -49,7 +51,7 @@ class ArticleShareView(View):
             "og:title": article.title if article else DEFAULT_TITLE,
             "og:description": (summary(article) if article else "") or DEFAULT_DESCRIPTION,
             "og:image": base + (article.cover_image.url if article and article.cover_image else DEFAULT_IMAGE),
-            "og:locale": "fr_FR",
+            "og:locale": OG_LOCALES.get(article.language if article else "fr", "fr_FR"),
             "twitter:card": "summary_large_image",
         }
         if article and article.published_at:
@@ -60,7 +62,7 @@ class ArticleShareView(View):
         )
         title = html.escape(tags["og:title"])
         page = f"""<!doctype html>
-<html lang="fr">
+<html lang="{article.language if article else "fr"}">
 <head>
   <meta charset="utf-8">
   <title>{title}</title>

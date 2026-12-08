@@ -33,15 +33,15 @@ class ApprovalInline(admin.TabularInline):
 
 @admin.register(Article)
 class ArticleAdmin(admin.ModelAdmin):
-    list_display = ["title", "author", "category", "status", "approvals_count", "published_at", "updated_at"]
+    list_display = ["title", "language", "author", "category", "status", "approvals_count", "published_at", "updated_at"]
     inlines = [ApprovalInline]
-    list_filter = ["status", "category", "action_group", "author"]
+    list_filter = ["status", "language", "category", "action_group", "author"]
     search_fields = ["title", "excerpt", "content"]
     prepopulated_fields = {"slug": ["title"]}
     date_hierarchy = "created_at"
     actions = ["publish_now", "unpublish"]
     fieldsets = [
-        (None, {"fields": ["title", "slug", "excerpt", "cover_image", "content"]}),
+        (None, {"fields": ["title", "slug", "language", "excerpt", "cover_image", "content"]}),
         ("Publication", {"fields": ["category", "action_group", "status", "author", "authors", "collectives", "published_at"]}),
     ]
     filter_horizontal = ["authors", "collectives"]

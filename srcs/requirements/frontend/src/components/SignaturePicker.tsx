@@ -1,4 +1,6 @@
 import { useId, useState } from 'react';
+import { EditableLabel } from './EditableLabel';
+import { InfoTip } from './InfoTip';
 import type { Signer, Signers } from '../lib/models';
 
 /** Recherche sans tenir compte des accents ni de la casse. */
@@ -17,12 +19,15 @@ export function SignaturePicker({
   collectives,
   meId,
   onChange,
+  editHref,
 }: {
   options: Signers;
   authors: Signer[];
   collectives: number[];
   meId?: number;
   onChange: (authors: Signer[], collectives: number[]) => void;
+  /** Gestion des signatures collectives : le libellé « Auteur·ices » y mène (absent : pas le droit). */
+  editHref?: string;
 }) {
   const id = useId();
   const [query, setQuery] = useState('');
@@ -45,9 +50,16 @@ export function SignaturePicker({
 
   return (
     <div className="field">
-      <span className="text-[14px] font-bold" id={`${id}-label`}>
-        Auteur·ices
-      </span>
+      {/* Libellé (lien vers la gestion des signatures collectives, selon les droits), « i » tout à droite */}
+      <div className="relative flex items-center justify-between gap-2">
+        <EditableLabel
+          text="Auteur·ices"
+          textId={`${id}-label`}
+          href={editHref}
+          editLabel="Modifier les signatures collectives"
+        />
+        <InfoTip text="Choisissez une signature collective, des comptes, ou les deux." />
+      </div>
 
       {options.collectives.length > 0 && (
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`${id}-label`}>
@@ -128,7 +140,6 @@ export function SignaturePicker({
           + M'ajouter
         </button>
       )}
-      <span className="hint">Choisissez une signature collective, des comptes, ou les deux.</span>
     </div>
   );
 }

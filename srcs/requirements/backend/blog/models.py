@@ -56,10 +56,13 @@ class Article(models.Model):
 
     #: Nombre de validations (par des comptes différents de l'auteur·ice) nécessaires pour publier.
     REQUIRED_APPROVALS = 2
+    #: Langues des articles (celles du site)
+    LANGUAGES = [("fr", "Français"), ("en", "English"), ("de", "Deutsch")]
 
     title = models.CharField("titre", max_length=200)
     slug = models.SlugField(max_length=200, unique=True, blank=True)
     excerpt = models.CharField("chapô", max_length=400, blank=True)
+    language = models.CharField("langue", max_length=2, choices=LANGUAGES, default="fr")
     content = models.TextField("contenu", help_text="Texte mis en forme avec l'éditeur ; nettoyé automatiquement à l'enregistrement.")
     cover_image = models.ImageField("image de couverture", upload_to="articles/%Y/%m/", blank=True)
     category = models.ForeignKey(

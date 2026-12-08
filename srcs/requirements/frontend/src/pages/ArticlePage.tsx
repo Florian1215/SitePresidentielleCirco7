@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApprovalPanel } from '../components/ApprovalPanel';
 import { ArticleCard } from '../components/ArticleCard';
+import { ArticleLang } from '../components/ArticleLang';
 import { CommentCount } from '../components/CommentCount';
 import { ReviewComments } from '../components/ReviewComments';
 import { ShareArticle } from '../components/ShareArticle';
@@ -53,7 +54,8 @@ export default function ArticlePage() {
     /** « Partager » : comptes connectés, article publié (un lien vers un brouillon ne s'ouvrirait pas). */
     const canShare = isLoggedIn && a.status === 'published';
     return (
-      <article>
+      // Langue de l'article : lecteurs d'écran, césure, traduction automatique du navigateur
+      <article lang={a.language}>
         {/* En-tête : sans image, simple bandeau ; avec image, l'image en fond qui se fond vers le texte */}
         <header
           className={`relative pt-[clamp(48px,7vw,88px)] pb-[clamp(24px,4vw,40px)] ${cover ? 'pt-[calc(var(--cover-h)-110px)]!' : ''}`}
@@ -83,6 +85,7 @@ export default function ArticlePage() {
                   {a.category_detail.name}
                 </Link>
               )}
+              <ArticleLang lang={a.language} />
               {a.action_group_detail && (
                 <Link className="badge no-underline" to={`/groupes/${a.action_group_detail.slug}`}>
                   {a.action_group_detail.name} →

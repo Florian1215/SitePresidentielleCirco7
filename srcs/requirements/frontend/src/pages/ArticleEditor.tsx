@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ChangeEvent, FormEvent } from 'react';
+import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { CoverCropper } from '../components/CoverCropper';
+import { Flag } from '../components/Flag';
+import { EditableLabel } from '../components/EditableLabel';
+import { InfoTip } from '../components/InfoTip';
 import { RichEditor } from '../components/RichEditor';
 import { SignaturePicker } from '../components/SignaturePicker';
 import { api, apiErrorMessage } from '../lib/api';
 import { hasPerm, useAuth } from '../lib/auth';
 import { maxLength, required, useForm } from '../lib/forms';
+import { LANGS } from '../lib/i18n';
+import type { Lang } from '../lib/i18n';
 import type { ArticleStatus, Signer } from '../lib/models';
-import { articleChanged, useActionGroups, useArticle, useCategories, useSigners } from '../lib/queries';
+import { articleChanged, keys, queryClient, useActionGroups, useArticle, useCategories, useSigners } from '../lib/queries';
 import { usePageTitle } from '../lib/title';
 
 export default function ArticleEditor() {
@@ -30,6 +35,18 @@ export default function ArticleEditor() {
   const wasPublished = initialStatus === 'published';
   /** Signature : comptes auteur·ices et signatures collectives (par défaut, le compte connecté). */
   const signers = useSigners().data ?? { authors: [], collectives: [] };
+
+  // Retour sur l'onglet (après « Modifier » des catégories ou des signatures, ouvert dans un autre onglet) :
+  // listes rechargées. Pas l'article lui-même : le texte en cours de rédaction serait écrasé.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      void queryClient.invalidateQueries({ queryKey: keys.categories });
+      void queryClient.invalidateQueries({ queryKey: keys.signers });
+    };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, []);
   const [authors, setAuthors] = useState<Signer[]>(() =>
     !slug && me ? [{ id: me.id, name: [me.first_name, me.last_name].filter(Boolean).join(' ') || me.username }] : [],
   );
@@ -47,7 +64,7 @@ export default function ArticleEditor() {
   const [cropping, setCropping] = useState<{ src: string; name: string } | null>(null);
 
   const form = useForm(
-    { title: '', excerpt: '', content: '', category: null as number | null, status: 'draft' },
+    { title: '', excerpt: '', content: '', category: null as number | null, status: 'draft', language: 'fr' as Lang },
     { title: [required, maxLength(200)], excerpt: [maxLength(400)], content: [required] },
   );
 
@@ -68,7 +85,14 @@ export default function ArticleEditor() {
       setLoadError("Vous n'avez pas le droit de modifier cet article.");
       return;
     }
-    form.setValues({ title: a.title, excerpt: a.excerpt, content: a.content ?? '', category: a.category, status: a.status });
+    form.setValues({
+      title: a.title,
+      excerpt: a.excerpt,
+      content: a.content ?? '',
+      category: a.category,
+      status: a.status,
+      language: a.language,
+    });
     setInitialStatus(a.status);
     setCurrentCover(a.cover_image);
     setAuthors(a.authors_detail);
@@ -111,6 +135,16 @@ export default function ArticleEditor() {
   const recrop = () => {
     if (original) setCropping(original);
     else if (currentCover) setCropping({ src: currentCover, name: 'couverture.jpg' });
+  };
+
+  /** Retire l'image (obligatoire : il faudra en choisir une autre avant d'enregistrer). */
+  const removeCover = () => {
+    if (coverPreview) URL.revokeObjectURL(coverPreview);
+    if (original?.src.startsWith('blob:')) URL.revokeObjectURL(original.src);
+    coverFile.current = null;
+    setCoverPreview(null);
+    setCurrentCover(null);
+    setOriginal(null);
   };
 
   const save = async (status?: ArticleStatus) => {
@@ -211,15 +245,136 @@ export default function ArticleEditor() {
                     onBlur={() => form.touch('content')}
                     aria-labelledby="ed-content-label"
                   />
-                  <p className="hint">
-                    Intertitres, gras, italique, alignement, listes, citations, liens, images (bouton ou glisser-déposer) et
-                    vidéos YouTube, Vimeo ou PeerTube.
-                  </p>
                 </div>
               </div>
 
-              <aside className="stack sticky top-[100px] max-[900px]:static">
-                <div className="card-flat stack">
+              {/* Réglages de l'article, en une seule carte : image, catégorie, signature, puis les actions */}
+              <aside className="card-flat stack">
+                <div className="stack">
+                  <div className="field">
+                    <label htmlFor="ed-cover">Image de couverture *</label>
+                    {coverSrc ? (
+                      // Actions sur l'image au survol (toujours visibles sur écran tactile) : changer, recadrer, retirer
+                      <div className="group relative">
+                        <img
+                          src={coverSrc}
+                          alt="Aperçu de l'image de couverture"
+                          className="block aspect-video w-full rounded-lg object-cover"
+                        />
+                        <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+                          <CoverAction label="Changer l'image" onClick={() => coverInput.current?.click()}>
+                            <path d="M4 16l4.6-4.6a2 2 0 012.8 0L16 16m-2-2l1.6-1.6a2 2 0 012.8 0L20 14M14 8h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          </CoverAction>
+                          <CoverAction label="Recadrer" onClick={recrop}>
+                            <path d="M6 2v14a2 2 0 002 2h14M18 22V8a2 2 0 00-2-2H2" />
+                          </CoverAction>
+                          <CoverAction label="Retirer l'image" onClick={removeCover} danger>
+                            <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M10 11v6M14 11v6" />
+                          </CoverAction>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="grid aspect-video w-full cursor-pointer place-items-center rounded-lg border-2 border-dashed border-violet bg-lavande [font-family:inherit] text-[15px] font-bold text-violet hover:bg-white"
+                        onClick={() => coverInput.current?.click()}
+                      >
+                        + Choisir une image
+                      </button>
+                    )}
+                    <input
+                      ref={coverInput}
+                      id="ed-cover"
+                      type="file"
+                      accept="image/*"
+                      className="visually-hidden"
+                      tabIndex={-1}
+                      onChange={onCover}
+                    />
+                  </div>
+                </div>
+                <div className="stack border-t border-gris pt-5">
+                  <fieldset className="field m-0 border-0 p-0">
+                    <legend className="mb-1.5 p-0 text-[14px] font-bold">Langue de l’article</legend>
+                    {/* Langues côte à côte, avec leur drapeau */}
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {LANGS.map((l) => (
+                        <label
+                          key={l.code}
+                          className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border-2 px-2 py-2 text-[13px] font-bold ${form.values.language === l.code ? 'border-violet bg-lavande text-violet' : 'border-gris bg-white text-noir hover:border-violet'}`}
+                        >
+                          <input
+                            type="radio"
+                            name="ed-language"
+                            value={l.code}
+                            checked={form.values.language === l.code}
+                            onChange={() => form.set('language', l.code)}
+                            className="visually-hidden"
+                          />
+                          <Flag lang={l.code} className="h-[11px] w-[16px]" />
+                          {l.short}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <div className="field">
+                    <div>
+                      <EditableLabel
+                        text="Catégorie"
+                        textId="ed-cat-label"
+                        href={auth.hasPerm('blog.change_category') ? '/redaction/articles#categories' : undefined}
+                        editLabel="Modifier les catégories"
+                      />
+                    </div>
+                    <select
+                      id="ed-cat"
+                      aria-labelledby="ed-cat-label"
+                      value={form.values.category ?? ''}
+                      onChange={(e) => form.set('category', e.target.value ? Number(e.target.value) : null)}
+                    >
+                      <option value="">— Aucune —</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {groupChoices.length > 0 && (
+                    <div className="field">
+                      <div className="relative flex items-center justify-between gap-2">
+                        <label htmlFor="ed-group">Groupe d’action</label>
+                        <InfoTip text="L’article est aussi affiché sur la page du groupe, avec un lien vers elle." />
+                      </div>
+                      <select
+                        id="ed-group"
+                        value={actionGroup ?? ''}
+                        onChange={(e) => setActionGroup(e.target.value ? Number(e.target.value) : null)}
+                      >
+                        <option value="">— Aucun —</option>
+                        {groupChoices.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+                <div className="stack border-t border-gris pt-5">
+                  <SignaturePicker
+                    options={signers}
+                    authors={authors}
+                    collectives={collectives}
+                    meId={me?.id}
+                    editHref={auth.hasPerm('blog.change_collectiveauthor') ? '/redaction/articles#signatures-collectives' : undefined}
+                    onChange={(a, c) => {
+                      setAuthors(a);
+                      setCollectives(c);
+                    }}
+                  />
+                </div>
+                <div className="stack border-t border-gris pt-5">
                   <div className="field">
                     <label htmlFor="ed-status">Statut</label>
                     <select id="ed-status" {...form.text('status')}>
@@ -250,101 +405,6 @@ export default function ArticleEditor() {
                     <p className="hint m-0">Enregistrer une modification remet les validations de l'article à zéro.</p>
                   )}
                 </div>
-
-                <div className="card-flat stack">
-                  <SignaturePicker
-                    options={signers}
-                    authors={authors}
-                    collectives={collectives}
-                    meId={me?.id}
-                    onChange={(a, c) => {
-                      setAuthors(a);
-                      setCollectives(c);
-                    }}
-                  />
-                </div>
-
-                <div className="card-flat stack">
-                  <div className="field">
-                    <label htmlFor="ed-cat">Catégorie</label>
-                    <select
-                      id="ed-cat"
-                      value={form.values.category ?? ''}
-                      onChange={(e) => form.set('category', e.target.value ? Number(e.target.value) : null)}
-                    >
-                      <option value="">— Aucune —</option>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                    {auth.canManageTaxonomy && (
-                      <Link to="/redaction/articles#categories-auteurs" className="hint">
-                        Gérer les catégories et les signatures collectives
-                      </Link>
-                    )}
-                  </div>
-                  {groupChoices.length > 0 && (
-                    <div className="field">
-                      <label htmlFor="ed-group">Groupe d’action</label>
-                      <select
-                        id="ed-group"
-                        value={actionGroup ?? ''}
-                        onChange={(e) => setActionGroup(e.target.value ? Number(e.target.value) : null)}
-                      >
-                        <option value="">— Aucun —</option>
-                        {groupChoices.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.name}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="hint">L’article est aussi affiché sur la page du groupe, avec un lien vers elle.</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="card-flat stack">
-                  <div className="field">
-                    <label htmlFor="ed-cover">Image de couverture *</label>
-                    {coverSrc ? (
-                      <>
-                        <img
-                          src={coverSrc}
-                          alt="Aperçu de l'image de couverture"
-                          className="aspect-video w-full rounded-lg object-cover"
-                        />
-                        <div className="flex flex-wrap gap-x-4 gap-y-1">
-                          <button type="button" className="btn-link" onClick={recrop}>
-                            Recadrer
-                          </button>
-                          <button type="button" className="btn-link" onClick={() => coverInput.current?.click()}>
-                            Changer l'image
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        className="grid aspect-video w-full cursor-pointer place-items-center rounded-lg border-2 border-dashed border-violet bg-lavande [font-family:inherit] text-[15px] font-bold text-violet hover:bg-white"
-                        onClick={() => coverInput.current?.click()}
-                      >
-                        + Choisir une image
-                      </button>
-                    )}
-                    <input
-                      ref={coverInput}
-                      id="ed-cover"
-                      type="file"
-                      accept="image/*"
-                      className="visually-hidden"
-                      tabIndex={-1}
-                      onChange={onCover}
-                    />
-                    <span className="hint">Format 16:9 : vous choisissez la partie de l'image à garder.</span>
-                  </div>
-                </div>
               </aside>
             </form>
 
@@ -353,5 +413,32 @@ export default function ArticleEditor() {
         )}
       </div>
     </section>
+  );
+}
+
+/** Bouton rond à icône posé sur l'image de couverture (icône : tracés SVG en enfants). */
+function CoverAction({
+  label,
+  onClick,
+  danger = false,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={`grid h-9 w-9 cursor-pointer place-items-center rounded-full border-0 bg-white/95 shadow-[0_2px_8px_rgba(0,0,0,.25)] transition-colors ${danger ? 'text-rouge hover:bg-rouge hover:text-white' : 'text-violet hover:bg-violet hover:text-white'}`}
+    >
+      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {children}
+      </svg>
+    </button>
   );
 }

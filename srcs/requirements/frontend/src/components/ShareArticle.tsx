@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Lang } from '../lib/i18n';
 import type { Article } from '../lib/models';
 import { downloadCanvas, fileSlug } from '../lib/qr';
 import { canvasToFile, renderVisual, storyExcerpt } from '../lib/story';
@@ -34,13 +35,20 @@ const SECONDARY = 'btn btn-outline btn-sm hover:bg-lavande! hover:text-violet!';
 /** Le même, une fois l'action faite : contour et texte verts. */
 const SECONDARY_DONE = 'btn btn-outline btn-sm border-vert! text-vert! hover:bg-transparent! hover:text-vert!';
 
+/** Textes du visuel Instagram, dans la langue de l'article. */
+const VISUAL_WORDS: Record<Lang, { by: string; link: string; locale: string }> = {
+  fr: { by: 'Par', link: "Lire l'article", locale: 'fr-FR' },
+  en: { by: 'By', link: 'Read the article', locale: 'en-GB' },
+  de: { by: 'Von', link: 'Artikel lesen', locale: 'de-DE' },
+};
+
 interface Visual {
   canvas: HTMLCanvasElement;
   preview: string;
   file: File;
 }
 
-function ShareDialog({ article, onClose }: { article: Article; onClose: () => void }) {
+export function ShareDialog({ article, onClose }: { article: Article; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [format, setFormat] = useState<VisualFormat>('story');
   const [visuals, setVisuals] = useState<Partial<Record<VisualFormat, Visual>>>({});
@@ -83,14 +91,15 @@ function ShareDialog({ article, onClose }: { article: Article; onClose: () => vo
     if (visual) return;
     let alive = true;
     setFailed(false);
+    // Textes du visuel dans la langue de l'article (et non celle du site)
+    const words = VISUAL_WORDS[article.language] ?? VISUAL_WORDS.fr;
     renderVisual(article, format, {
-      linkLabel: "Lire l'article",
+      linkLabel: words.link,
       site: window.location.host,
-      // Visuel en français (« Par », « Lire l'article ») : la date aussi, quelle que soit la langue du site
       date: article.published_at
-        ? new Date(article.published_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+        ? new Date(article.published_at).toLocaleDateString(words.locale, { day: 'numeric', month: 'short', year: 'numeric' })
         : null,
-      byLabel: 'Par',
+      byLabel: words.by,
     })
       .then(async (canvas) => {
         const file = await canvasToFile(canvas, `${format}-${fileSlug(article.slug, 'article')}.png`);
