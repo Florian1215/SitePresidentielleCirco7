@@ -21,6 +21,7 @@ import type { Lang } from '../lib/i18n';
 import type { ActionGroupDetail, ActionGroupLink, GroupPhoto, GroupVisits } from '../lib/models';
 import { groupChanged, keys, queryClient, useActionGroup, useArticles } from '../lib/queries';
 import { networkColor, networkName } from '../lib/networks';
+import { setDescription } from '../lib/seo';
 import { usePageTitle } from '../lib/title';
 import { recordGroupVisit } from '../lib/tracker';
 
@@ -57,6 +58,10 @@ export default function GroupPage() {
   const setGroup = (g: ActionGroupDetail) => void groupChanged(g);
 
   usePageTitle(group ? `${group.name} — ${i18n.d.titles.suffix}` : state === 'notFound' ? 'notFound' : null);
+  // Description pour les moteurs de recherche : la présentation du groupe
+  useEffect(() => {
+    if (group) setDescription(group.description);
+  }, [group, i18n]);
 
   const groupId = group?.id;
   // Une visite comptée à chaque ouverture de la page d'un groupe

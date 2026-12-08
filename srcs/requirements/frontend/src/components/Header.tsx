@@ -95,8 +95,17 @@ export function Header() {
                     e.preventDefault();
                     openAdmin();
                   }}
+                  aria-label="Administration (Django)"
+                  title="Administration"
+                  className="group inline-flex items-center text-white! hover:no-underline!"
                 >
-                  Administration
+                  {/* Icône de Django : « dj » en blanc ; au survol, un carré arrondi blanc clair autour */}
+                  <span
+                    aria-hidden="true"
+                    className="grid h-7 w-7 place-items-center rounded-md pb-px font-sans text-[16px] leading-none font-extrabold tracking-[-0.04em] text-white transition-colors group-hover:bg-white/20"
+                  >
+                    dj
+                  </span>
                 </a>
               )}
               <button type="button" className="btn-link font-medium text-creme no-underline hover:underline" onClick={onLogout}>

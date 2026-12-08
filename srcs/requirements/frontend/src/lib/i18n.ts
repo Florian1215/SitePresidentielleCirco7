@@ -64,6 +64,8 @@ function storedLang(): Lang | null {
 
 /** Langue du navigateur (en-tête Accept-Language) : première de la liste qui est proposée par le site. */
 export function browserLang(): Lang {
+  // Robots des moteurs de recherche : le site en français (les autres langues ont leur adresse, ?lang=en|de)
+  if (/bot|crawl|spider|slurp|lighthouse|inspectiontool/i.test(navigator.userAgent)) return 'fr';
   const prefs = navigator.languages?.length ? navigator.languages : [navigator.language];
   for (const tag of prefs) {
     const code = (tag || '').slice(0, 2).toLowerCase();

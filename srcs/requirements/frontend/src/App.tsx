@@ -5,6 +5,7 @@ import { AnnouncementBar } from './components/AnnouncementBar';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { useAuth } from './lib/auth';
+import { SeoHead } from './lib/seo';
 
 // Pages chargées à la demande (un fichier JS par page)
 const Home = lazy(() => import('./pages/Home'));
@@ -84,6 +85,7 @@ export function App() {
   return (
     <>
       <ScrollManager />
+      <SeoHead />
       <a className="skip-link" href="#contenu">
         Aller au contenu
       </a>

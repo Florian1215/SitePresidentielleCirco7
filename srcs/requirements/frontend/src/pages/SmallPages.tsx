@@ -7,6 +7,7 @@ import { CAMPAIGN } from '../lib/campaign';
 import { useI18n } from '../lib/i18n';
 import type { ActionGroup } from '../lib/models';
 import { useActionGroups } from '../lib/queries';
+import { useNoIndex } from '../lib/seo';
 import { usePageTitle } from '../lib/title';
 
 /** Mentions légales. */
@@ -46,6 +47,7 @@ export function Legal() {
 /** Page introuvable. */
 export function NotFound() {
   usePageTitle('notFound');
+  useNoIndex();
   const { d } = useI18n();
   return (
     <section className="section">

@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from blog.share import ArticleShareView
+from core.seo import RobotsView, SitemapView
 
 admin.site.site_header = "Administration — 7e circonscription des Français·es de l'étranger"
 admin.site.site_title = "Administration LFI 7e circo"
@@ -15,6 +16,9 @@ urlpatterns = [
     path("api/", include("blog.urls")),
     # Aperçu des liens d'articles pour les robots des réseaux (nginx y renvoie /blog/<slug>)
     path("api/share/articles/<slug:slug>/", ArticleShareView.as_view(), name="article-share"),
+    # Référencement (nginx envoie /robots.txt et /sitemap.xml ici)
+    path("robots.txt", RobotsView.as_view(), name="robots"),
+    path("sitemap.xml", SitemapView.as_view(), name="sitemap"),
 ]
 
 # En production, nginx sert /media/ ; en développement, c'est Django.

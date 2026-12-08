@@ -8,6 +8,7 @@ import { CommentCount } from '../components/CommentCount';
 import { ReviewComments } from '../components/ReviewComments';
 import { ShareArticle } from '../components/ShareArticle';
 import { api, apiErrorMessage } from '../lib/api';
+import { setDescription } from '../lib/seo';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
 import type { Article } from '../lib/models';
@@ -34,6 +35,8 @@ export default function ArticlePage() {
   // Titre de l'onglet : celui de l'article
   useEffect(() => {
     if (article) document.title = `${article.title} — ${i18n.d.titles.suffix}`;
+    // Description pour les moteurs de recherche : le chapô
+    if (article) setDescription(article.excerpt);
   }, [article, i18n]);
 
   const remove = async (s: string) => {
