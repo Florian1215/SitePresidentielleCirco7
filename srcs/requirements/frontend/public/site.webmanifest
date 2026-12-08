@@ -1,0 +1,11 @@
+{
+  "name": "Les insoumis·es de l'étranger · 7e circonscription",
+  "short_name": "Circo 7",
+  "start_url": "/",
+  "background_color": "#fffcf4",
+  "theme_color": "#4c0297",
+  "icons": [
+    { "src": "/brand/app-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/app-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
