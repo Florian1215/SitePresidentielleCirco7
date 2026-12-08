@@ -25,12 +25,23 @@ export function ShareArticle({ article }: { article: Article }) {
   );
 }
 
-const TABS: { format: VisualFormat; label: string }[] = [
-  { format: 'story', label: 'Partager en story' },
-  { format: 'post', label: 'Partager en post' },
+/** Formats proposés, comme dans l'éditeur d'affiche. */
+const FORMATS: { format: VisualFormat; name: string; w: number; h: number }[] = [
+  {
+    format: 'story',
+    name: 'Story Instagram',
+    w: 1080,
+    h: 1920,
+  },
+  {
+    format: 'post',
+    name: 'Post Instagram',
+    w: 1080,
+    h: 1350,
+  },
 ];
 
-/** Bouton secondaire : contour violet, fond lavande au survol (le bouton plein reste réservé à l'action principale). */
+/** Bouton secondaire : contour violet, fond lavande au survol. */
 const SECONDARY = 'btn btn-outline btn-sm hover:bg-lavande! hover:text-violet!';
 /** Le même, une fois l'action faite : contour et texte verts. */
 const SECONDARY_DONE = 'btn btn-outline btn-sm border-vert! text-vert! hover:bg-transparent! hover:text-vert!';
@@ -147,52 +158,126 @@ export function ShareDialog({ article, onClose }: { article: Article; onClose: (
 
   const shareFiles = canShareFiles(visual?.file ?? null);
 
+  const F = FORMATS.find((f) => f.format === format)!;
+
+  // Pop-up : barre du haut (fermer, partager, télécharger), formats et liens à gauche, aperçu à droite
   return (
     <dialog
       ref={dialog}
       onClose={onClose}
       onClick={(e) => e.target === dialog.current && dialog.current?.close()}
       aria-label="Partager l’article"
-      className="m-auto w-[min(780px,96vw)] max-h-[94dvh] overflow-hidden rounded-[20px] border-0 p-0 shadow-site backdrop:bg-noir/70"
+      className="m-auto max-h-[94dvh] w-[min(820px,96vw)] overflow-hidden rounded-[20px] border-0 p-0 text-noir shadow-site backdrop:bg-noir/70"
     >
       <div className="grid max-h-[94dvh] grid-rows-[auto_minmax(0,1fr)]">
-        {/* Onglets */}
-        <div className="flex items-center gap-3 border-b border-gris bg-creme px-4 py-3">
-          <div role="tablist" aria-label="Format" className="flex flex-1 gap-1 rounded-full bg-gris p-1">
-            {TABS.map((t) => (
-              <button
-                key={t.format}
-                type="button"
-                role="tab"
-                aria-selected={format === t.format}
-                onClick={() => {
-                  setFormat(t.format);
-                  setNote('');
-                }}
-                className={`flex-1 cursor-pointer rounded-full border-0 px-3 py-2 font-texte text-[14px] font-extrabold transition-colors ${format === t.format ? 'bg-violet text-creme shadow' : 'bg-transparent text-noir hover:bg-white'}`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+        <header className="flex h-14 items-center gap-3 bg-[linear-gradient(90deg,var(--color-violet),var(--color-violet-vif))] pr-3 pl-5 text-white">
+          <strong className="min-w-0 flex-1 truncate text-[15px]">Partager l’article</strong>
+          {shareFiles && (
+            <button
+              type="button"
+              onClick={share}
+              disabled={!visual}
+              className="btn btn-sm border-2 border-white/70! bg-transparent! text-white! hover:bg-white/15!"
+            >
+              Partager
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={download}
+            disabled={!visual}
+            className="btn btn-sm bg-white! text-violet! hover:bg-lavande!"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+            </svg>
+            Télécharger
+          </button>
           <button
             type="button"
             aria-label="Fermer"
-            className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-gris text-[18px] text-noir hover:bg-lavande"
+            className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg border-0 bg-transparent text-[18px] text-white hover:bg-white/15"
             onClick={() => dialog.current?.close()}
           >
             ✕
           </button>
-        </div>
+        </header>
 
-        <div role="tabpanel" className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] overflow-y-auto max-[640px]:grid-cols-[minmax(0,1fr)]">
-          {/* Aperçu, en grand */}
-          <div className="grid min-h-[500px] place-items-center bg-[linear-gradient(160deg,var(--color-violet-vif),var(--color-violet)_50%,var(--color-violet-dark))] p-8 max-[640px]:min-h-0 max-[640px]:p-6">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] overflow-y-auto max-[640px]:grid-cols-[minmax(0,1fr)]">
+          {/* Formats, puis les liens à copier */}
+          <div className="bg-white p-5">
+            <div role="radiogroup" aria-label="Format" className="grid grid-cols-2 gap-2">
+              {FORMATS.map((f) => {
+                const on = format === f.format;
+                return (
+                  <button
+                    key={f.format}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => {
+                      setFormat(f.format);
+                      setNote('');
+                    }}
+                    className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 bg-white px-2 py-3 text-center [font-family:inherit] ${on ? 'border-violet text-violet' : 'border-gris text-texte hover:border-gris-moyen'}`}
+                  >
+                    <span
+                      className={`block rounded-[3px] border-2 ${on ? 'border-violet bg-lavande' : 'border-gris-moyen'}`}
+                      style={{ width: 40 * Math.min(1, f.w / f.h), height: 40 }}
+                      aria-hidden="true"
+                    />
+                    <span className="text-[13px] font-bold">{f.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {/* Boutons à la taille de leur texte */}
+            <div className="mt-3 flex flex-wrap items-start gap-2">
+              <button type="button" onClick={copyLink} className={linkCopied ? SECONDARY_DONE : SECONDARY}>
+                {linkCopied ? '✓ Lien de l’article copié' : 'Copier le lien de l’article'}
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4 shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />
+                </svg>
+              </button>
+              {format === 'post' && (
+                <button type="button" onClick={() => copy(caption, '✓ Légende copiée')} className={SECONDARY}>
+                  Copier la légende du post
+                </button>
+              )}
+            </div>
+            {note && (
+              <p role="status" className="m-0 mt-3 text-[14px] font-bold text-vert">
+                {note}
+              </p>
+            )}
+          </div>
+
+          {/* Aperçu */}
+          <div className="grid place-items-center bg-[#eceef2] p-6">
             <div
-              className={`overflow-hidden rounded-[18px] bg-violet shadow-[0_24px_60px_rgba(0,0,0,.45)] ${format === 'story' ? 'aspect-[9/16] w-[240px] max-[640px]:w-[180px]' : 'aspect-[4/5] w-[300px] max-[640px]:w-[240px]'}`}
+              className={`overflow-hidden rounded-[4px] bg-violet shadow-[0_10px_40px_rgba(33,35,32,.18)] ${format === 'story' ? 'w-[230px]' : 'w-[300px]'}`}
+              style={{ aspectRatio: `${F.w} / ${F.h}` }}
             >
               {visual ? (
-                <img src={visual.preview} alt={format === 'story' ? 'Aperçu de la story' : 'Aperçu du post'} className="block h-full w-full" />
+                <img src={visual.preview} alt={`Aperçu : ${F.name}`} className="block h-full w-full" />
               ) : (
                 <div className="grid h-full place-items-center p-4 text-center text-[13px] text-creme/80">
                   {failed ? (
@@ -203,41 +288,6 @@ export function ShareDialog({ article, onClose }: { article: Article; onClose: (
                 </div>
               )}
             </div>
-          </div>
-
-          {/* Une action principale, une phrase d'aide */}
-          <div className="grid content-center gap-4 bg-creme p-6">
-            <h2 className="m-0 text-[26px] leading-tight text-violet">{format === 'story' ? 'Story Instagram' : 'Post Instagram'}</h2>
-            <p className="m-0 text-[15px] text-texte">
-              {format === 'story'
-                ? 'Publiez l’image en story, puis ajoutez le sticker « Lien » dans le cadre : le lien est copié automatiquement.'
-                : 'Publiez l’image dans votre fil : la légende, avec le lien de l’article, est copiée automatiquement.'}
-            </p>
-            <div className="grid gap-2">
-              {shareFiles && (
-                <button
-                  type="button"
-                  onClick={share}
-                  disabled={!visual}
-                  className="btn border-0! bg-[linear-gradient(45deg,var(--color-jaune),var(--color-rouge)_45%,var(--color-violet-vif))]! hover:brightness-110"
-                >
-                  Partager sur Instagram
-                </button>
-              )}
-              <button type="button" onClick={download} disabled={!visual} className={shareFiles ? SECONDARY : 'btn'}>
-                Télécharger l’image
-              </button>
-              <button
-                type="button"
-                onClick={copyLink}
-                className={linkCopied ? SECONDARY_DONE : SECONDARY}
-              >
-                {linkCopied ? '✓ Lien de l’article copié' : 'Copier le lien de l’article'}
-              </button>
-            </div>
-            <p role="status" className="m-0 min-h-[20px] text-[14px] font-bold text-vert">
-              {note}
-            </p>
           </div>
         </div>
       </div>

@@ -3,6 +3,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
 
+from .berlin import DISTRICT_CHOICES
 from .zetkin import CITIES, nearest_city
 
 # Pays de la 7e circonscription des Français établis hors de France
@@ -123,6 +124,24 @@ class ActionGroup(models.Model):
         help_text="Rempli par l'import automatique ; laisser vide pour un groupe ajouté à la main.",
     )
     is_active = models.BooleanField("affiché sur la carte", default=True)
+    parent = models.ForeignKey(
+        "self", verbose_name="groupe de quartier de", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="neighborhoods",
+        help_text="Groupe de quartier (ex. Neukölln, rattaché à Berlin Insoumise) : il n'apparaît pas sur la carte de la "
+        "circonscription, seulement dans la section « par quartier » de la page de ce groupe. Rempli automatiquement "
+        "pour les groupes de Berlin et de Potsdam importés d'Action populaire.",
+    )
+    district = models.CharField(
+        "quartier", max_length=40, blank=True, choices=DISTRICT_CHOICES,
+        help_text="Groupe de quartier : son point sur la carte de Berlin, et son logo s'il n'en a pas. "
+        "« Jeunes » : bandeau sous la carte.",
+    )
+    active_districts = models.JSONField(
+        "quartiers actifs", default=list, blank=True,
+        help_text="Section « par quartier » : quartiers qui ont déjà un groupe, pas encore sur Action populaire "
+        "(affichés actifs, sans lien). Ceux qui ont un groupe sur Action populaire sont toujours actifs. "
+        "Modifiable depuis la page du groupe.",
+    )
     updated_at = models.DateTimeField("mis à jour le", auto_now=True)
 
     class Meta:

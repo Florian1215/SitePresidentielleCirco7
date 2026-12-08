@@ -242,6 +242,22 @@ export interface ActionGroup {
   /** Ville de l'agenda auquel s'abonner pour ce groupe (null si aucune à proximité) et son identifiant d'adresse. */
   calendar_city: string | null;
   calendar_slug: string | null;
+  /** Groupe de quartier : id du groupe qui le rassemble (ex. Berlin Insoumise) ; il n'est pas sur la carte. */
+  parent: number | null;
+}
+
+/** Groupe de quartier (Berlin) : point sur la carte de la page de son groupe, lien vers Action populaire. */
+export interface Neighborhood {
+  id: number;
+  slug: string;
+  name: string;
+  /** Arrondissement (identifiant de src/data/berlin-map.ts, ou « potsdam ») ; "" : inconnu, pas de point. */
+  district: string;
+  latitude: number;
+  longitude: number;
+  /** Page du groupe sur Action populaire. */
+  url: string;
+  logo: string | null;
 }
 
 /** Lien d'un groupe vers un réseau social. */
@@ -265,6 +281,10 @@ export interface ActionGroupDetail extends ActionGroup {
   photos: GroupPhoto[];
   /** Prochains événements de la ville de l'agenda du groupe. */
   events: CampaignEvent[];
+  /** Groupes de quartier (Berlin Insoumise) ; vide pour les autres groupes. */
+  neighborhoods: Neighborhood[];
+  /** Quartiers qui ont déjà un groupe, pas encore sur Action populaire : affichés actifs, sans lien. */
+  active_districts: string[];
   /** Lien du bouton « Je m'engage » dans chaque langue : formulaire de la ville du groupe, sinon formulaire par défaut (null : aucun). */
   engage_urls: EngageUrls | null;
   engage_url_is_default: boolean;

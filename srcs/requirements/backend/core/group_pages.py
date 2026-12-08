@@ -31,6 +31,7 @@ from rest_framework.views import APIView
 from blog.images import UploadSerializer, _shrink, shrink_logo
 
 from .emails import group_responsibles
+from .berlin import DISTRICT_CHOICES
 from .members import can_edit_group
 from .models import (
     SIGNUP_DIGEST_CHOICES, TRACKER_LANGS, ActionGroup, ActionGroupLink, ActionGroupPhoto, GroupVisit, SignupForm, SocialLink, ZetkinEvent,
@@ -53,6 +54,15 @@ def engage_form(group):
     """Formulaire « Je m'engage » de la ville du groupe (None si pas de ville, ou pas de formulaire pour elle)."""
     city = group.calendar_city
     return SignupForm.objects.filter(city__iexact=city).first() if city else None
+
+
+def neighborhood_payload(group):
+    """Groupe de quartier : point sur la carte de Berlin (quartier, sinon coordonnées), lien vers Action populaire."""
+    return {
+        "id": group.id, "slug": group.slug, "name": group.name, "district": group.district,
+        "latitude": group.latitude, "longitude": group.longitude, "url": group.url,
+        "logo": group.logo.url if group.logo else None,
+    }
 
 
 def notification_profile(user, group):
@@ -78,6 +88,10 @@ def group_payload(group, user):
         "cover": group.cover.url if group.cover else None,
         "photos": [photo_payload(p) for p in group.photos.all()],
         "events": [e.as_dict() for e in events],
+        # Groupes de quartier (Berlin) : section « par quartier », vide pour les autres groupes
+        "neighborhoods": [neighborhood_payload(n) for n in group.neighborhoods.filter(is_active=True).order_by("name")],
+        # Quartiers qui ont un groupe pas encore sur Action populaire : affichés actifs, sans lien
+        "active_districts": group.active_districts,
         # Lien du bouton « Je m'engage » dans chaque langue : formulaire de la ville, sinon le formulaire par défaut ;
         # sans formulaire dans une langue, celui en français (null : aucun formulaire)
         "engage_urls": shown.urls() if shown else None,
@@ -136,6 +150,11 @@ class GroupUpdateSerializer(serializers.Serializer):
     engage_label_fr = serializers.CharField(max_length=40, allow_blank=True, required=False, trim_whitespace=True)
     engage_label_en = serializers.CharField(max_length=40, allow_blank=True, required=False, trim_whitespace=True)
     engage_label_de = serializers.CharField(max_length=40, allow_blank=True, required=False, trim_whitespace=True)
+    #: Section « par quartier » : quartiers dont le groupe n'est pas encore sur Action populaire
+    active_districts = serializers.ListField(
+        child=serializers.ChoiceField(choices=[code for code, _ in DISTRICT_CHOICES if code != "jeunes"]),
+        max_length=len(DISTRICT_CHOICES), required=False,
+    )
     #: Notifications du compte connecté
     survey_emails = serializers.BooleanField(required=False)
     signup_digest_days = serializers.ChoiceField(choices=[days for days, _ in SIGNUP_DIGEST_CHOICES], required=False)
@@ -206,6 +225,9 @@ class ActionGroupDetailView(APIView):
             if "description" in data:
                 group.description = data["description"]
                 group.save(update_fields=["description", "updated_at"])
+            if "active_districts" in data:
+                group.active_districts = sorted(set(data["active_districts"]))
+                group.save(update_fields=["active_districts", "updated_at"])
             labels = [f for f in ("engage_label_fr", "engage_label_en", "engage_label_de") if f in data]
             if labels:
                 for field in labels:

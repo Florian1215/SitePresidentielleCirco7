@@ -100,6 +100,8 @@ class ActionGroupSerializer(serializers.ModelSerializer):
         fields = [
             "id", "slug", "name", "city", "country", "latitude", "longitude", "url", "links", "calendar_city",
             "calendar_slug", "logo",
+            # Groupe de quartier : id du groupe qui le rassemble (pas sur la carte de la circonscription), sinon null
+            "parent",
         ]
 
     def get_logo(self, obj):

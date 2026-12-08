@@ -4,12 +4,14 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { CalendarIcon, CalendarSubscribeDialog } from '../components/CalendarSubscribe';
 import type { CalendarFeed } from '../components/CalendarSubscribe';
 import { ArticleCard } from '../components/ArticleCard';
+import { BerlinNeighborhoods } from '../components/BerlinNeighborhoods';
 import { EventCard } from '../components/EventCard';
 import { FOOTER_ICONS } from '../components/footer-icons';
 import { MAP_COUNTRIES, project } from '../data/europe-map';
 import { LangCounts } from '../components/Flag';
 import { QrLink } from '../components/QrLink';
 import { api, apiErrorMessage } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import type { EngageLabelField, GroupImageField } from '../lib/api';
 import { de } from '../i18n/de';
 import { en } from '../i18n/en';
@@ -40,6 +42,7 @@ export default function GroupPage() {
   const i18n = useI18n();
   const t = i18n.d.groupPage;
   const groupQuery = useActionGroup(key);
+  const { isLoggedIn } = useAuth();
   const group = groupQuery.data ?? null;
   const state: 'loading' | 'ok' | 'notFound' | 'error' = group
     ? 'ok'
@@ -191,16 +194,37 @@ export default function GroupPage() {
         </section>
       )}
 
+      {/* GROUPES DE QUARTIER (Berlin Insoumise) : carte de Berlin, un point par groupe */}
+      {g.neighborhoods.length > 0 && (
+        <BerlinNeighborhoods
+          groups={g.neighborhoods}
+          activeDistricts={g.active_districts}
+          onChangeActive={
+            g.can_edit
+              ? async (districts) => setGroup(await api.updateActionGroup(g.id, { active_districts: districts }))
+              : undefined
+          }
+        />
+      )}
+
       {/* PROCHAINS ÉVÉNEMENTS (ville de l'agenda du groupe) */}
       <section className="section-sm" id="agenda">
         <div className="site-container">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
             <h2 className="m-0 text-[clamp(26px,3vw,38px)]">{t.eventsTitle}</h2>
-            {calendar && (
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => setFeed(calendar)}>
-                <CalendarIcon className="h-4 w-4" /> {t.subscribe}
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Connecté·e : affiche des prochains rendez-vous (éditeur plein écran) */}
+              {isLoggedIn && (
+                <Link to={`/groupes/${g.slug}/affiche`} className="btn btn-rouge btn-sm h-10 py-0!">
+                  <span className={BTN_TEXT}>+ {t.createVisual}</span>
+                </Link>
+              )}
+              {calendar && (
+                <button type="button" className="btn btn-outline btn-sm h-10 py-0!" onClick={() => setFeed(calendar)}>
+                  <CalendarIcon className="h-4 w-4" /> <span className={BTN_TEXT}>{t.subscribe}</span>
+                </button>
+              )}
+            </div>
           </div>
           {g.events.length ? (
             <ul className="grid grid-3 m-0 list-none p-0">
@@ -388,6 +412,9 @@ function PhotoDialog({ photo, onClose, closeLabel }: { photo: GroupPhoto | null;
 /* ------------------------------------------------------------------------------------------------------------------
  * Barre d'édition (membres du groupe et admins) — en français seulement, comme le reste de l'espace membre.
  * ---------------------------------------------------------------------------------------------------------------- */
+
+/** Texte de bouton calé sur la hauteur des capitales : centré verticalement à côté d'une icône. */
+const BTN_TEXT = '[text-box:trim-both_cap_alphabetic]';
 
 type Panel = 'links' | 'about' | 'engage' | 'notifications' | 'logo' | 'photos' | 'qr';
 

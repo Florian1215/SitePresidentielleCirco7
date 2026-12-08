@@ -200,6 +200,7 @@ export const en: Dict = {
   },
 
   blog: {
+    createVisual: 'Create a visual',
     eyebrow: 'News and events',
     title: 'News',
     lead: 'Upcoming events near you, campaign news and our analysis in the 7th constituency.',
@@ -305,6 +306,15 @@ export const en: Dict = {
     mapAria: 'Map: area of the group {name}',
     photosTitle: 'In pictures',
     eventsTitle: 'Upcoming events',
+    createVisual: 'Create a visual',
+    neighborhoodsTitle: 'Berlin’s insoumis·es organise',
+    /** Fin du titre, en rouge. */
+    neighborhoodsTitleEm: 'by neighbourhood',
+    neighborhoodsMap: 'Map of Berlin’s neighbourhood groups',
+    neighborhoodsJoin: 'Join on Action populaire',
+    neighborhoodsNone: 'No action group yet',
+    neighborhoodsSoon: 'Soon on Action populaire',
+    youthTitle: 'There’s also a youth action group!',
     articlesTitle: 'Our articles',
     noEvents: 'No event announced yet: follow us so you don’t miss anything!',
     subscribe: 'Subscribe to the calendar',

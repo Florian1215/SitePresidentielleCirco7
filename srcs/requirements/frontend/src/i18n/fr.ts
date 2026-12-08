@@ -208,6 +208,7 @@ export const fr = {
   },
 
   blog: {
+    createVisual: 'Créer un visuel',
     eyebrow: 'Actualités et agenda',
     title: 'Actualités',
     lead: 'Les prochains rendez-vous près de chez vous, les nouvelles de la campagne et nos décryptages dans la 7e circonscription.',
@@ -313,6 +314,15 @@ export const fr = {
     mapAria: 'Carte : région du groupe {name}',
     photosTitle: 'En photos',
     eventsTitle: 'Nos prochains rendez-vous',
+    createVisual: 'Créer un visuel',
+    neighborhoodsTitle: 'Les insoumis·es de Berlin s’organisent',
+    /** Fin du titre, en rouge. */
+    neighborhoodsTitleEm: 'par quartier',
+    neighborhoodsMap: 'Carte des groupes de quartier de Berlin',
+    neighborhoodsJoin: 'Rejoindre sur Action populaire',
+    neighborhoodsNone: 'Pas encore de groupe d’action',
+    neighborhoodsSoon: 'Bientôt sur Action populaire',
+    youthTitle: 'Et il y a aussi un groupe d’action jeunes !',
     articlesTitle: 'Nos articles',
     noEvents: 'Pas de rendez-vous annoncé pour le moment : suivez-nous pour ne rien manquer !',
     subscribe: "S'abonner à l'agenda",

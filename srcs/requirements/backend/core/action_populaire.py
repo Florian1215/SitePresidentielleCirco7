@@ -15,6 +15,7 @@ import urllib.request
 from django.core.cache import caches
 from django.db import close_old_connections, connection, transaction
 
+from .berlin import HUB_SLUG, attach_neighborhood
 from .models import COUNTRIES
 
 logger = logging.getLogger(__name__)
@@ -77,14 +78,17 @@ IMPORT_KEY = "ap-import"
 
 
 def import_new_groups():
-    """Crée les groupes d'Action populaire absents de la base ; les groupes déjà connus ne sont pas modifiés."""
+    """Crée les groupes d'Action populaire absents de la base ; les groupes déjà connus ne sont pas modifiés.
+    Ceux de Berlin et de Potsdam deviennent des groupes de quartier de Berlin Insoumise (core.berlin)."""
     from .models import ActionGroup
 
     groups = fetch_groups()
     known = {str(i) for i in ActionGroup.objects.exclude(ap_id=None).values_list("ap_id", flat=True)}
     new = [ActionGroup(ap_id=ap_id, **data) for ap_id, data in groups.items() if str(ap_id) not in known]
+    hub = ActionGroup.objects.filter(slug=HUB_SLUG).first()
     with transaction.atomic():
         for group in new:
+            attach_neighborhood(group, hub)  # Berlin, Potsdam : groupe de quartier de Berlin Insoumise
             group.save()  # un par un : chaque groupe reçoit l'adresse de sa page (slug)
     return len(groups), [{"name": g.name, "city": g.city, "country": g.get_country_display()} for g in new]
 

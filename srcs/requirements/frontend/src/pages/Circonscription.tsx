@@ -65,7 +65,9 @@ export default function Circonscription() {
   const i18n = useI18n();
   const t = i18n.d.circo;
 
-  const { data: groups = [] } = useActionGroups();
+  const { data: allGroups = [] } = useActionGroups();
+  // Groupes de quartier (Berlin) : pas sur la carte, seulement sur la page de leur groupe
+  const groups = useMemo(() => allGroups.filter((g) => g.parent === null), [allGroups]);
   /** Calendrier dont la fenêtre « S'abonner » est ouverte. */
   const [feed, setFeed] = useState<CalendarFeed | null>(null);
   const openFeed = (g: ActionGroup) => g.calendar_slug && setFeed({ city: g.calendar_city, slug: g.calendar_slug });

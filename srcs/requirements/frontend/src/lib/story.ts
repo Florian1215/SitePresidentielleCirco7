@@ -34,10 +34,10 @@ const VIOLET_DARK = '#34016a';
 const JAUNE = '#f9c900';
 const NOIR = '#212320';
 const BLANC = '#ffffff';
-const LOGO = '/brand/circo7-rounded-512.png';
+const LOGO = '/brand/circo7-square-512.png';
 
-const TITLE_FONT = (size: number) => `${size}px 'Config Titre', 'Arial Narrow', Impact, sans-serif`;
-const TEXT_FONT = (size: number, weight = 400) => `${weight} ${size}px Config, system-ui, sans-serif`;
+export const TITLE_FONT = (size: number) => `${size}px 'Config Titre', 'Arial Narrow', Impact, sans-serif`;
+export const TEXT_FONT = (size: number, weight = 400) => `${weight} ${size}px Config, system-ui, sans-serif`;
 
 /** Premières lignes de l'article : son chapeau, sinon le début du texte (sans HTML). */
 export function storyExcerpt(article: Article): string {
@@ -51,12 +51,22 @@ export function storyExcerpt(article: Article): string {
 /**
  * Image chargée et exportable. Une image d'un autre domaine sans CORS « salirait » le dessin pour toujours
  * (export PNG impossible) : on l'essaie d'abord sur un petit canevas à part, et on la refuse si elle le salit.
+ * Gardée en mémoire : un visuel redessiné à chaque frappe (éditeur d'affiche) ne la recharge pas.
  */
-async function loadImage(src: string): Promise<HTMLImageElement> {
-  const img = await fetchImage(src);
-  const probe = document.createElement('canvas').getContext('2d')!;
-  probe.drawImage(img, 0, 0, 1, 1);
-  probe.getImageData(0, 0, 1, 1); // lève une erreur si l'image n'est pas exportable
+const images = new Map<string, Promise<HTMLImageElement>>();
+
+export function loadImage(src: string): Promise<HTMLImageElement> {
+  let img = images.get(src);
+  if (!img) {
+    img = fetchImage(src).then((loaded) => {
+      const probe = document.createElement('canvas').getContext('2d')!;
+      probe.drawImage(loaded, 0, 0, 1, 1);
+      probe.getImageData(0, 0, 1, 1); // lève une erreur si l'image n'est pas exportable
+      return loaded;
+    });
+    img.catch(() => images.delete(src));
+    images.set(src, img);
+  }
   return img;
 }
 
@@ -72,16 +82,26 @@ function fetchImage(src: string): Promise<HTMLImageElement> {
 }
 
 /** Découpe le texte en lignes de largeur `max` ; au-delà de `maxLines`, la dernière ligne finit par « … ». */
-function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, maxLines: number): { lines: string[]; cut: boolean } {
+export function wrap(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  max: number,
+  maxLines: number,
+): { lines: string[]; cut: boolean } {
   const lines: string[] = [];
   let line = '';
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const next = line ? `${line} ${word}` : word;
+  // Mots coupables après un trait d'union (« Friedrichshain-Kreuzberg ») : un mot long ne disparaît pas en « … »
+  const pieces = text
+    .split(/\s+/)
+    .filter(Boolean)
+    .flatMap((word) => word.split(/(?<=-)(?=.)/).map((part, i) => ({ part, space: i === 0 })));
+  for (const { part, space } of pieces) {
+    const next = line ? `${line}${space ? ' ' : ''}${part}` : part;
     if (ctx.measureText(next).width <= max || !line) {
       line = next;
     } else {
       lines.push(line);
-      line = word;
+      line = part;
     }
   }
   if (line) lines.push(line);
@@ -89,7 +109,9 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, maxLines
   lines.length = Math.min(lines.length, maxLines);
   if (cut && lines.length) {
     let last = lines[lines.length - 1];
-    while (last && ctx.measureText(`${last}…`).width > max) last = last.replace(/\s*\S+$/, '');
+    // Mot par mot ; un seul mot trop long : lettre par lettre
+    while (last && ctx.measureText(`${last}…`).width > max)
+      last = /\s/.test(last) ? last.replace(/\s*\S+$/, '') : last.slice(0, -1);
     lines[lines.length - 1] = `${last.replace(/[\s,;:.–—-]+$/, '')}…`;
   }
   return { lines, cut };
@@ -104,32 +126,24 @@ function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: numb
 }
 
 /**
- * Logo dans le carré (x, y, side) : celui du groupe d'action, entier sur une pastille blanche (un logo foncé ou
- * transparent reste lisible sur le violet) ; sans logo de groupe, ou s'il ne se charge pas, le logo rond de Circo 7.
+ * Logo dans le carré (x, y, side), en icône aux coins arrondis qui remplit tout le carré : celui du groupe d'action,
+ * sinon (absent ou illisible) le logo carré de la circo 7.
  */
-async function drawLogo(ctx: CanvasRenderingContext2D, groupLogo: string | null, x: number, y: number, side: number) {
-  if (groupLogo) {
+export async function drawLogo(ctx: CanvasRenderingContext2D, groupLogo: string | null, x: number, y: number, side: number) {
+  for (const src of [groupLogo, LOGO]) {
+    if (!src) continue;
     try {
-      const img = await loadImage(groupLogo);
-      ctx.fillStyle = BLANC;
+      const img = await loadImage(src);
+      ctx.save();
       ctx.beginPath();
-      ctx.roundRect(x, y, side, side, 36);
-      ctx.fill();
-      const pad = 18;
-      const inner = side - pad * 2;
-      const scale = Math.min(inner / img.naturalWidth, inner / img.naturalHeight);
-      const w = img.naturalWidth * scale;
-      const h = img.naturalHeight * scale;
-      ctx.drawImage(img, x + (side - w) / 2, y + (side - h) / 2, w, h);
+      ctx.roundRect(x, y, side, side, Math.round(side * 0.22));
+      ctx.clip();
+      drawCover(ctx, img, x, y, side, side);
+      ctx.restore();
       return;
     } catch {
-      /* logo du groupe illisible : celui de Circo 7 */
+      /* logo illisible : le suivant */
     }
-  }
-  try {
-    ctx.drawImage(await loadImage(LOGO), x, y, side, side);
-  } catch {
-    /* logo indisponible : visuel sans logo */
   }
 }
 
@@ -153,9 +167,11 @@ export async function renderVisual(article: Article, format: VisualFormat, opts:
   const ctx = el.getContext('2d')!;
 
   // Polices du site : chargées avant de mesurer le texte
-  await Promise.all([document.fonts.load(TITLE_FONT(80)), document.fonts.load(TEXT_FONT(40)), document.fonts.load(TEXT_FONT(40, 700))]).catch(
-    () => undefined,
-  );
+  await Promise.all([
+    document.fonts.load(TITLE_FONT(80)),
+    document.fonts.load(TEXT_FONT(40)),
+    document.fonts.load(TEXT_FONT(40, 700)),
+  ]).catch(() => undefined);
 
   // Fond violet, plus sombre vers le bas (après l'image : son fondu arrive sur le violet du site)
   const bg = ctx.createLinearGradient(0, 0, 0, L.h);
@@ -177,14 +193,6 @@ export async function renderVisual(article: Article, format: VisualFormat, opts:
       fade.addColorStop(1, VIOLET);
       ctx.fillStyle = fade;
       ctx.fillRect(0, 0, W, L.coverH);
-      if (format === 'story') {
-        // Légère ombre en haut : la barre d'Instagram (nom du compte) reste lisible sur une image claire
-        const top = ctx.createLinearGradient(0, 0, 0, 420);
-        top.addColorStop(0, 'rgba(33,35,32,.45)');
-        top.addColorStop(1, 'rgba(33,35,32,0)');
-        ctx.fillStyle = top;
-        ctx.fillRect(0, 0, W, 420);
-      }
     } catch {
       /* couverture illisible : fond uni */
     }
@@ -299,6 +307,9 @@ export async function renderVisual(article: Article, format: VisualFormat, opts:
 
 export function canvasToFile(el: HTMLCanvasElement, name: string): Promise<File> {
   return new Promise((resolve, reject) =>
-    el.toBlob((blob) => (blob ? resolve(new File([blob], name, { type: 'image/png' })) : reject(new Error('export'))), 'image/png'),
+    el.toBlob(
+      (blob) => (blob ? resolve(new File([blob], name, { type: 'image/png' })) : reject(new Error('export'))),
+      'image/png',
+    ),
   );
 }

@@ -200,6 +200,7 @@ export const de: Dict = {
   },
 
   blog: {
+    createVisual: 'Visual erstellen',
     eyebrow: 'Aktuelles und Termine',
     title: 'Aktuelles',
     lead: 'Die nächsten Termine in Ihrer Nähe, Neuigkeiten aus der Kampagne und unsere Analysen im 7. Wahlkreis.',
@@ -305,6 +306,15 @@ export const de: Dict = {
     mapAria: 'Karte: Region der Gruppe {name}',
     photosTitle: 'In Bildern',
     eventsTitle: 'Unsere nächsten Termine',
+    createVisual: 'Visual erstellen',
+    neighborhoodsTitle: 'Die Insoumis·es in Berlin organisieren sich',
+    /** Fin du titre, en rouge. */
+    neighborhoodsTitleEm: 'nach Bezirken',
+    neighborhoodsMap: 'Karte der Bezirksgruppen in Berlin',
+    neighborhoodsJoin: 'Auf Action populaire beitreten',
+    neighborhoodsNone: 'Noch keine Aktionsgruppe',
+    neighborhoodsSoon: 'Bald auf Action populaire',
+    youthTitle: 'Und es gibt auch eine Jugend-Aktionsgruppe!',
     articlesTitle: 'Unsere Artikel',
     noEvents: 'Noch keine Termine angekündigt: folgt uns, um nichts zu verpassen!',
     subscribe: 'Kalender abonnieren',

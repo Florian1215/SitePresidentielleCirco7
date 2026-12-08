@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { ArticleCard } from '../components/ArticleCard';
 import { EventCard } from '../components/EventCard';
 import { Photo } from '../components/Photo';
+import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
 import type { Category } from '../lib/models';
 import { useArticles, useCategories, useEvents } from '../lib/queries';
@@ -146,6 +147,7 @@ export default function BlogList() {
 
   // ---------- Agenda ----------
   const events = useEvents().data;
+  const { isLoggedIn } = useAuth();
   const [allEvents, setAllEvents] = useState(false);
   /** Filtre par ville, appliqué sur place (sans recharger la page). */
   const [city, setCity] = useState<string | null>(null);
@@ -266,6 +268,15 @@ export default function BlogList() {
             <h2 className="m-0">{t.agendaTitle}</h2>
             {events?.length ? (
               <div className="flex flex-wrap gap-2">
+                {/* Connecté·e : affiche des prochains rendez-vous de tous les groupes, logo de la circo 7 */}
+                {isLoggedIn && (
+                  <Link
+                    to="/blog/affiche"
+                    className={`${HEAD_BTN} bg-rouge text-white no-underline hover:bg-rouge-dark hover:text-white hover:no-underline`}
+                  >
+                    + {t.createVisual}
+                  </Link>
+                )}
                 <button
                   type="button"
                   className={headBtn(showFilters)}

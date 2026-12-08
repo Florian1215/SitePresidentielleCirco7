@@ -61,11 +61,17 @@ class ActionGroupAdmin(admin.ModelAdmin):
     inlines = [ActionGroupLinkInline, ActionGroupPhotoInline]
     list_display = ["name", "city", "country", "networks", "is_active", "updated_at"]
     list_editable = ["is_active"]
-    list_filter = ["country", "is_active"]
+    list_filter = ["country", "is_active", "parent"]
     search_fields = ["name", "city"]
+    autocomplete_fields = ["parent"]
     readonly_fields = ["ap_id", "updated_at", "calendar_city_display"]
     fieldsets = [
         (None, {"fields": ["name", "slug", "city", "country", "url", "description", "logo", "cover", "is_active"]}),
+        ("Groupe de quartier", {
+            "fields": ["parent", "district", "active_districts"],
+            "description": "Les groupes de quartier (Berlin, Potsdam…) ne sont pas sur la carte de la circonscription : "
+            "ils apparaissent sur la page de leur groupe, dans la section « par quartier ».",
+        }),
         ("Bouton « Je m'engage »", {"fields": ["engage_label_fr", "engage_label_en", "engage_label_de"]}),
         ("Position sur la carte", {
             "fields": ["latitude", "longitude"],

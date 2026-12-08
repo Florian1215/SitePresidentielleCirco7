@@ -21,6 +21,7 @@ const Members = lazy(() => import('./pages/Members'));
 const MemberRequest = lazy(() => import('./pages/MemberRequest'));
 const Trackers = lazy(() => import('./pages/Trackers'));
 const GroupPage = lazy(() => import('./pages/GroupPage'));
+const PosterEditor = lazy(() => import('./pages/PosterEditor'));
 const Legal = lazy(() => import('./pages/SmallPages').then((m) => ({ default: m.Legal })));
 const Login = lazy(() => import('./pages/SmallPages').then((m) => ({ default: m.Login })));
 const ResetPassword = lazy(() => import('./pages/SmallPages').then((m) => ({ default: m.ResetPassword })));
@@ -96,6 +97,10 @@ export function App() {
             <Route path="/circonscription" element={<Circonscription />} />
             {/* Page d'un groupe d'action (modifiable par ses membres) */}
             <Route path="/groupes/:slug" element={<GroupPage />} />
+            {/* Éditeur d'affiche des prochains rendez-vous d'un groupe (plein écran) */}
+            <Route path="/groupes/:slug/affiche" element={<PosterEditor />} />
+            {/* Même éditeur, avec les rendez-vous de tous les groupes d'action et le logo de la circo 7 */}
+            <Route path="/blog/affiche" element={<PosterEditor />} />
             <Route path="/inscription-listes-electorales" element={<Voter />} />
             {/* Simulateur de l'impôt universel : lié depuis le bas de la page Programme */}
             <Route path="/impot-universel" element={<ImpotUniversel />} />
