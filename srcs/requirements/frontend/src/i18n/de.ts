@@ -103,7 +103,7 @@ export const de: Dict = {
     chapter: 'Kapitel {n}',
     keyMeasure: 'Schlüsselmaßnahme',
     frenchOnly: 'Die Kapitel und Maßnahmen von L’Avenir en commun gibt es nur auf Französisch.',
-    fullTitle: 'Das vollständige Programm',
+    fullTitle: 'Das Programm ansehen',
     fullBtn: 'Das ganze Programm lesen',
     impotEyebrow: 'Simulator · Universelle Steuer',
     impotTitle: 'Universelle Steuer: Wärst du betroffen?',

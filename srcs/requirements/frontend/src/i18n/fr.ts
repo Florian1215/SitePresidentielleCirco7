@@ -107,7 +107,7 @@ export const fr = {
     keyMeasure: 'Mesure clé',
     /** Vide en français ; dans les autres langues : le détail du programme n'existe qu'en français. */
     frenchOnly: '',
-    fullTitle: 'Voir le programme complet',
+    fullTitle: 'Voir le programme',
     fullBtn: 'Lire',
     impotEyebrow: 'Simulateur · Impôt universel',
     impotTitle: 'Impôt universel : seriez-vous concerné·e ?',

@@ -103,7 +103,7 @@ export const en: Dict = {
     chapter: 'Chapter {n}',
     keyMeasure: 'Key measure',
     frenchOnly: 'The chapters and measures of L’Avenir en commun are published in French only.',
-    fullTitle: 'See the full programme',
+    fullTitle: 'See the programme',
     fullBtn: 'Read',
     impotEyebrow: 'Simulator · Universal tax',
     impotTitle: 'Universal tax: would it apply to you?',
