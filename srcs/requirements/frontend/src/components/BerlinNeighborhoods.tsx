@@ -24,7 +24,7 @@ const DISTRICT_NAMES: Record<string, string> = Object.fromEntries(DISTRICTS.map(
 
 /**
  * État d'un quartier : `ap` groupe sur Action populaire (lien) ; `active` groupe qui existe, pas encore sur Action
- * populaire (affiché actif, sans lien) ; `none` pas encore de groupe (estompé).
+ * populaire (affiché actif, sans lien) ; `none` pas encore de groupe (grisé, pas de logo sur la carte).
  */
 type Status = 'ap' | 'active' | 'none';
 
@@ -54,7 +54,7 @@ interface Props {
  * Section « Les insoumis·es de Berlin s'organisent par quartier » (page de Berlin Insoumise) : carte de Berlin découpée
  * en arrondissements avec le logo de chaque quartier (au survol : son groupe ; au clic : sa page Action populaire).
  * Tous les quartiers sont affichés : avec un groupe sur Action populaire, avec un groupe pas encore dessus (actif, sans
- * lien), ou sans groupe (estompé). Puis la liste des quartiers (utile sur téléphone, sans survol), avec pour les
+ * lien), ou sans groupe (arrondissement grisé, sans logo). Puis la liste des quartiers (utile sur téléphone, sans survol), avec pour les
  * gestionnaires un bouton « Actif » par quartier, et un bandeau pour le groupe des jeunes.
  */
 export function BerlinNeighborhoods({ groups: all, activeDistricts, onChangeActive }: Props) {
@@ -138,7 +138,7 @@ export function BerlinNeighborhoods({ groups: all, activeDistricts, onChangeActi
               </defs>
               {BERLIN_DISTRICTS.map((d) => {
                 const first = entries.find((e) => e.district === d.id);
-                // Quartier sans groupe actif : grisé, comme son logo
+                // Quartier sans groupe actif : grisé, sans logo
                 const off = !first || first.status === 'none';
                 const hover = current?.district === d.id;
                 const fill = off ? (hover ? 'fill-[#a8a2b4]' : 'fill-[#c4bfcc]') : hover ? 'fill-violet-vif' : 'fill-violet';
@@ -156,59 +156,58 @@ export function BerlinNeighborhoods({ groups: all, activeDistricts, onChangeActi
                 );
               })}
 
-              {entries.map((e) => {
-                const on = e.key === active;
-                const faded = e.status === 'none';
-                const size = on ? MARK * 1.25 : MARK;
-                const logo = (
-                  <>
-                    {/* Cadre blanc autour du logo */}
-                    <rect
-                      x={e.x - size / 2 - 3}
-                      y={e.y - size / 2 - 3}
-                      width={size + 6}
-                      height={size + 6}
-                      rx={(size + 6) * 0.18}
-                      fill="#fff"
-                      opacity={faded ? 0.9 : 1}
-                    />
-                    <image
-                      href={(e.group?.logo || districtLogo(e.district))!}
-                      x={e.x - size / 2}
-                      y={e.y - size / 2}
-                      width={size}
-                      height={size}
-                      clipPath="url(#kiez-logo)"
-                      preserveAspectRatio="xMidYMid slice"
-                      className={faded ? 'grayscale' : ''}
-                      opacity={faded ? (on ? 0.9 : 0.7) : 1}
-                    />
-                  </>
-                );
-                return e.group ? (
-                  <a
-                    key={e.key}
-                    href={e.group.url}
-                    target="_blank"
-                    rel="noopener"
-                    aria-label={`${e.group.name} — ${t.neighborhoodsJoin}`}
-                    className="cursor-pointer outline-none"
-                    {...hover(e.key)}
-                  >
-                    {logo}
-                  </a>
-                ) : (
-                  <g
-                    key={e.key}
-                    tabIndex={0}
-                    aria-label={`${e.name} — ${e.status === 'active' ? t.neighborhoodsSoon : t.neighborhoodsNone}`}
-                    className="outline-none"
-                    {...hover(e.key)}
-                  >
-                    {logo}
-                  </g>
-                );
-              })}
+              {/* Quartiers sans groupe : pas de logo, seulement l'arrondissement grisé (bulle au survol) */}
+              {entries
+                .filter((e) => e.status !== 'none')
+                .map((e) => {
+                  const on = e.key === active;
+                  const size = on ? MARK * 1.25 : MARK;
+                  const logo = (
+                    <>
+                      {/* Cadre blanc autour du logo */}
+                      <rect
+                        x={e.x - size / 2 - 3}
+                        y={e.y - size / 2 - 3}
+                        width={size + 6}
+                        height={size + 6}
+                        rx={(size + 6) * 0.18}
+                        fill="#fff"
+                      />
+                      <image
+                        href={(e.group?.logo || districtLogo(e.district))!}
+                        x={e.x - size / 2}
+                        y={e.y - size / 2}
+                        width={size}
+                        height={size}
+                        clipPath="url(#kiez-logo)"
+                        preserveAspectRatio="xMidYMid slice"
+                      />
+                    </>
+                  );
+                  return e.group ? (
+                    <a
+                      key={e.key}
+                      href={e.group.url}
+                      target="_blank"
+                      rel="noopener"
+                      aria-label={`${e.group.name} — ${t.neighborhoodsJoin}`}
+                      className="cursor-pointer outline-none"
+                      {...hover(e.key)}
+                    >
+                      {logo}
+                    </a>
+                  ) : (
+                    <g
+                      key={e.key}
+                      tabIndex={0}
+                      aria-label={`${e.name} — ${t.neighborhoodsSoon}`}
+                      className="outline-none"
+                      {...hover(e.key)}
+                    >
+                      {logo}
+                    </g>
+                  );
+                })}
             </svg>
 
             {/* Bulle du quartier survolé : logo, groupe, et lien (ou « bientôt » / « pas encore de groupe ») */}
@@ -281,7 +280,6 @@ export function BerlinNeighborhoods({ groups: all, activeDistricts, onChangeActi
                         <EntryLogo entry={e} className="h-12 w-12 opacity-60 grayscale" />
                         <span className="min-w-0">
                           <strong className="block leading-tight text-texte">{e.name}</strong>
-                          <span className="text-[13px] text-gris-moyen">{t.neighborhoodsNone}</span>
                         </span>
                       </div>
                     )}
