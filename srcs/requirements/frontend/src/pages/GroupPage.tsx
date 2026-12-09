@@ -292,19 +292,42 @@ function NetworkTile({ link }: { link: ActionGroupLink }) {
   );
 }
 
+/** Vitesse de défilement du bandeau de photos, en pixels par seconde : la même sur toutes les pages. */
+const STRIP_SPEED = 30;
+const STRIP_GAP = 16;
+
 /**
  * Bandeau de photos sur toute la largeur, qui défile en continu, en boucle, sans jamais s'arrêter.
  * Hauteur fixe ; chaque photo garde son format d'origine (largeur variable). Légende au survol seulement.
  * La liste est répétée pour remplir l'écran, puis doublée : l'animation avance d'une moitié et recommence sans saut.
+ * La durée d'un tour vient de la largeur mesurée du bandeau, pour une vitesse constante quels que soient le nombre
+ * et le format des photos.
  * Mouvement réduit demandé par le système : pas d'animation, défilement à la main.
  */
 function PhotoStrip({ photos, onOpen, label }: { photos: GroupPhoto[]; onOpen: (p: GroupPhoto) => void; label: string }) {
   const reps = Math.max(1, Math.ceil(8 / photos.length));
   const loop = Array.from({ length: reps * 2 }, () => photos).flat();
-  const style = { '--strip-gap': '16px', '--strip-duration': `${reps * photos.length * 6}s` } as CSSProperties;
+  const ref = useRef<HTMLUListElement>(null);
+  // Largeur parcourue en un tour (une moitié de la liste) : mesurée, et remesurée à chaque photo chargée
+  useEffect(() => {
+    const ul = ref.current;
+    if (!ul) return;
+    const update = () => {
+      const distance = ul.scrollWidth / 2 + STRIP_GAP / 2;
+      ul.style.setProperty('--strip-duration', `${Math.max(1, distance / STRIP_SPEED)}s`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(ul);
+    return () => observer.disconnect();
+  }, [photos.length, reps]);
+  const style = { '--strip-gap': `${STRIP_GAP}px` } as CSSProperties;
   return (
     <div className="overflow-hidden motion-reduce:overflow-x-auto" style={style}>
-      <ul className="m-0 flex w-max list-none gap-(--strip-gap) p-0 animate-photo-strip will-change-transform motion-reduce:animate-none">
+      <ul
+        ref={ref}
+        className="m-0 flex w-max list-none gap-(--strip-gap) p-0 animate-photo-strip will-change-transform motion-reduce:animate-none"
+      >
         {loop.map((p, i) => {
           // Seule la première série est accessible : les copies ne servent qu'à la boucle
           const copy = i >= photos.length;
