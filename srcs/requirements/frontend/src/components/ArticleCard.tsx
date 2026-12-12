@@ -28,13 +28,15 @@ export function ArticleCard({ article: a }: { article: Article }) {
   const i18n = useI18n();
   const { isLoggedIn } = useAuth();
   const [sharing, setSharing] = useState(false);
-  /** Comptes connectés : partager (article publié) et modifier (si le compte en a le droit), en haut à droite au survol. */
-  const canShare = isLoggedIn && a.status === 'published';
+  /** Comptes connectés : partager (article publié, ou aperçu s'il est à valider) et modifier (si le compte en a le droit), en haut à droite au survol. */
+  const canShare = isLoggedIn && (a.status === 'published' || a.status === 'pending');
+  /** Article à valider : cadre jaune en pointillés plutôt qu'une étiquette. */
+  const pending = a.status === 'pending';
   return (
     <div className="group relative h-full transition-transform duration-150 ease-[ease] hover:-translate-y-[3px]">
       <Link
         to={`/blog/${a.slug}`}
-        className="flex h-full flex-col overflow-hidden rounded-site bg-white text-inherit no-underline shadow-site"
+        className={`flex h-full flex-col overflow-hidden rounded-site bg-white text-inherit no-underline shadow-site ${pending ? 'border-[5px] border-dashed border-jaune' : ''}`}
       >
         <div className="aspect-video bg-lavande">
           <img
@@ -48,7 +50,7 @@ export function ArticleCard({ article: a }: { article: Article }) {
         <div className="flex flex-1 flex-col px-[22px] pt-5 pb-6">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             {a.status === 'draft' && <span className="badge badge-draft">{i18n.d.article.draft}</span>}
-            {a.status === 'pending' && <span className="badge badge-pending">{i18n.d.article.pending}</span>}
+            {pending && <span className="sr-only">{i18n.d.article.pending}</span>}
             {a.category_detail && <span className="badge">{a.category_detail.name}</span>}
             <ArticleLang lang={a.language} />
             <span className="text-[13px] text-texte">{i18n.date(a.published_at || a.created_at)}</span>
@@ -63,7 +65,13 @@ export function ArticleCard({ article: a }: { article: Article }) {
       {(canShare || a.can_edit) && (
         <div className="absolute top-3 right-3 z-10 flex gap-1.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
           {canShare && (
-            <button type="button" onClick={() => setSharing(true)} title="Partager" aria-label={`Partager « ${a.title} »`} className={ICON_BUTTON}>
+            <button
+              type="button"
+              onClick={() => setSharing(true)}
+              title={pending ? 'Aperçu du partage' : 'Partager'}
+              aria-label={`${pending ? 'Aperçu du partage de' : 'Partager'} « ${a.title} »`}
+              className={ICON_BUTTON}
+            >
               <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" {...ICON}>
                 <path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7M16 6l-4-4-4 4M12 2v13" />
               </svg>

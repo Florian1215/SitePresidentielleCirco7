@@ -12,6 +12,7 @@ function canShareFiles(file: File | null) {
 
 /**
  * Bouton « Partager » d'un article (comptes connectés) : visuel Instagram au format story ou post, et lien à copier.
+ * Article à valider : aperçu des visuels seulement (son lien ne s'ouvrirait pas pour le public).
  */
 export function ShareArticle({ article }: { article: Article }) {
   const [open, setOpen] = useState(false);
@@ -61,6 +62,9 @@ interface Visual {
 
 export function ShareDialog({ article, onClose }: { article: Article; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  /** Pas encore publié : on montre le visuel, sans lien, légende, téléchargement ni partage. */
+  const previewOnly = article.status !== 'published';
+  const title = previewOnly ? 'Aperçu du partage' : 'Partager l’article';
   const [format, setFormat] = useState<VisualFormat>('story');
   const [visuals, setVisuals] = useState<Partial<Record<VisualFormat, Visual>>>({});
   const [failed, setFailed] = useState(false);
@@ -166,13 +170,13 @@ export function ShareDialog({ article, onClose }: { article: Article; onClose: (
       ref={dialog}
       onClose={onClose}
       onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-      aria-label="Partager l’article"
+      aria-label={title}
       className="m-auto max-h-[94dvh] w-[min(820px,96vw)] overflow-hidden rounded-[20px] border-0 p-0 text-noir shadow-site backdrop:bg-noir/70"
     >
       <div className="grid max-h-[94dvh] grid-rows-[auto_minmax(0,1fr)]">
         <header className="flex h-14 items-center gap-3 bg-[linear-gradient(90deg,var(--color-violet),var(--color-violet-vif))] pr-3 pl-5 text-white">
-          <strong className="min-w-0 flex-1 truncate text-[15px]">Partager l’article</strong>
-          {shareFiles && (
+          <strong className="min-w-0 flex-1 truncate text-[15px]">{title}</strong>
+          {shareFiles && !previewOnly && (
             <button
               type="button"
               onClick={share}
@@ -182,26 +186,28 @@ export function ShareDialog({ article, onClose }: { article: Article; onClose: (
               Partager
             </button>
           )}
-          <button
-            type="button"
-            onClick={download}
-            disabled={!visual}
-            className="btn btn-sm bg-white! text-violet! hover:bg-lavande!"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+          {!previewOnly && (
+            <button
+              type="button"
+              onClick={download}
+              disabled={!visual}
+              className="btn btn-sm bg-white! text-violet! hover:bg-lavande!"
             >
-              <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-            </svg>
-            Télécharger
-          </button>
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+              </svg>
+              Télécharger
+            </button>
+          )}
           <button
             type="button"
             aria-label="Fermer"
@@ -240,33 +246,42 @@ export function ShareDialog({ article, onClose }: { article: Article; onClose: (
                 );
               })}
             </div>
-            {/* Boutons à la taille de leur texte */}
-            <div className="mt-3 flex flex-wrap items-start gap-2">
-              <button type="button" onClick={copyLink} className={linkCopied ? SECONDARY_DONE : SECONDARY}>
-                {linkCopied ? '✓ Lien de l’article copié' : 'Copier le lien de l’article'}
-                <svg
-                  viewBox="0 0 24 24"
-                  className="h-4 w-4 shrink-0"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />
-                </svg>
-              </button>
-              {format === 'post' && (
-                <button type="button" onClick={() => copy(caption, '✓ Légende copiée')} className={SECONDARY}>
-                  Copier la légende du post
-                </button>
-              )}
-            </div>
-            {note && (
-              <p role="status" className="m-0 mt-3 text-[14px] font-bold text-vert">
-                {note}
+            {previewOnly ? (
+              <p className="m-0 mt-4 rounded-xl border-2 border-dashed border-jaune bg-[#fff8d6] px-4 py-3 text-[14px] leading-[1.45]">
+                <strong>Article à valider.</strong> Voici à quoi ressemblera le visuel. Le lien, la légende et le téléchargement
+                seront disponibles une fois l’article publié.
               </p>
+            ) : (
+              <>
+                {/* Boutons à la taille de leur texte */}
+                <div className="mt-3 flex flex-wrap items-start gap-2">
+                  <button type="button" onClick={copyLink} className={linkCopied ? SECONDARY_DONE : SECONDARY}>
+                    {linkCopied ? '✓ Lien de l’article copié' : 'Copier le lien de l’article'}
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-4 w-4 shrink-0"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />
+                    </svg>
+                  </button>
+                  {format === 'post' && (
+                    <button type="button" onClick={() => copy(caption, '✓ Légende copiée')} className={SECONDARY}>
+                      Copier la légende du post
+                    </button>
+                  )}
+                </div>
+                {note && (
+                  <p role="status" className="m-0 mt-3 text-[14px] font-bold text-vert">
+                    {note}
+                  </p>
+                )}
+              </>
             )}
           </div>
 

@@ -1,12 +1,21 @@
 import { request } from './api';
 import type { User } from './models';
+import { clearSharedToken, readSharedToken, writeSharedToken } from './shared-token';
 import { createStore, useStore } from './store';
 
 const TOKEN_KEY = 'lfi7.token';
 
+/**
+ * Jeton de connexion : celui du cookie partagé avec le créateur de visuels (connexion faite sur l'un ou l'autre), sinon
+ * celui enregistré dans ce navigateur (connexions antérieures au cookie : il est alors recopié dans le cookie).
+ */
 function readToken(): string | null {
+  const shared = readSharedToken();
+  if (shared) return shared;
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) writeSharedToken(token);
+    return token;
   } catch {
     return null;
   }
@@ -26,6 +35,7 @@ export function hasPerm(user: User | null, perm: string): boolean {
 }
 
 function setToken(token: string) {
+  writeSharedToken(token);
   try {
     localStorage.setItem(TOKEN_KEY, token);
   } catch {
@@ -35,6 +45,7 @@ function setToken(token: string) {
 
 export function clearAuth() {
   authStore.set((s) => ({ ...s, token: null, user: null }));
+  clearSharedToken();
   try {
     localStorage.removeItem(TOKEN_KEY);
   } catch {

@@ -303,12 +303,9 @@ class ArticleSerializer(serializers.ModelSerializer):
         if validated_data.pop("remove_cover", False) and "cover_image" not in validated_data:
             instance.cover_image.delete(save=False)
             instance.cover_image = ""
-        was_published = instance.status == Article.Status.PUBLISHED
         article = super().update(instance, validated_data)
         self._sign(article, signature)
-        # Toute modification d'un article non publié relance la validation : on ne valide que ce qu'on a lu.
-        if not was_published:
-            article.approvals.all().delete()
+        # Les validations déjà données sont gardées quand l'article est modifié.
         return article
 
     def create(self, validated_data):

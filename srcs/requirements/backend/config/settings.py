@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "core",
     "blog",
+    "canva",
 ]
 
 MIDDLEWARE = [
@@ -124,6 +125,9 @@ REST_FRAMEWORK = {
         "member_request": "60/min",  # boutons Accepter / Refuser des emails de demande de compte (liens signés)
         "track": "30/min",  # comptage des visites (page « Trackers »)
         "user": "120/hour",  # envoi d'images depuis l'éditeur
+        # Créateur de visuels (app « Canva ») : enregistrement automatique quelques secondes après chaque modification
+        "canva": "1200/hour",
+        "canva_upload": "200/hour",
     },
 }
 

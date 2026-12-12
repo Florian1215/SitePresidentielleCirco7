@@ -4,6 +4,7 @@ import { logout, openAdmin, useAuth } from '../lib/auth';
 import { refreshPendingIfStale, usePendingCount, usePendingMembersCount } from '../lib/pending';
 import { useI18n } from '../lib/i18n';
 import { LangSwitch } from './LangSwitch';
+import { canvaLink, canvaUrl } from '../lib/shared-token';
 
 const LINKS = [
   { path: '/programme', key: 'programme' },
@@ -56,7 +57,7 @@ export function Header() {
     <div className="contents">
       {user && (
         <div className="bg-noir text-[14px] text-creme">
-          <div className="site-container flex flex-wrap justify-between gap-2 py-2">
+          <div className="site-container flex flex-wrap items-center justify-between gap-2 py-2">
             <span>
               Connecté·e : <strong>{user.first_name || user.username}</strong>
             </span>
@@ -69,11 +70,27 @@ export function Header() {
                 <Link
                   to={`/groupes/${user.action_group.slug}`}
                   title={user.action_group.name}
-                  className="rounded-full bg-jaune px-3 py-0.5 font-bold! text-noir! hover:bg-white hover:no-underline!"
+                  className="inline-flex h-7 items-center justify-center rounded-full bg-jaune px-3 leading-none font-bold! text-noir! hover:bg-white hover:no-underline!"
                 >
                   Mon GA
                 </Link>
               )}
+              {/* Créateur de visuels (app à part, canva.<domaine>) : on y reste connecté·e (cookie partagé). Dégradé turquoise → bleu → violet, comme le logo Canva */}
+              <a
+                href={canvaUrl()}
+                // Au clic : lien avec le jeton (connexion gardée même si le cookie n'est pas partagé entre les domaines)
+                onClick={(e) => {
+                  e.currentTarget.href = canvaLink(auth.token);
+                }}
+                className="inline-flex h-7 items-center justify-center gap-1.5 rounded-full bg-[linear-gradient(90deg,#00c4cc,#3b6cf5_50%,#7d2ae8)] px-3 leading-none font-bold! text-white! hover:no-underline! hover:brightness-110"
+                title="Créer un visuel (affiche, post, story…)"
+              >
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 19l7-7 3 3-7 7-3-3zM18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5zM2 2l7.586 7.586" />
+                  <circle cx="11" cy="11" r="2" />
+                </svg>
+                Canva
+              </a>
               {(auth.canWrite || auth.canReview) && (
                 <Link to="/redaction/articles" className="inline-flex items-center gap-1.5">
                   Articles

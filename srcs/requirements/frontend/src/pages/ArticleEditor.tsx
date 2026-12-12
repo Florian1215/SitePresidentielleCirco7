@@ -402,7 +402,7 @@ export default function ArticleEditor() {
                     </button>
                   )}
                   {initialStatus === 'pending' && (
-                    <p className="hint m-0">Enregistrer une modification remet les validations de l'article à zéro.</p>
+                    <p className="hint m-0">Les validations déjà données sont conservées quand vous modifiez l'article.</p>
                   )}
                 </div>
               </aside>

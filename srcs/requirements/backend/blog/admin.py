@@ -89,9 +89,7 @@ class ArticleAdmin(admin.ModelAdmin):
         obj = form.instance
         if not obj.authors.exists() and not obj.collectives.exists():
             obj.authors.add(obj.author)  # un article est toujours signé
-        # Comme sur le site : modifier un article non publié relance sa validation.
-        if change and form.changed_data and obj.status != Article.Status.PUBLISHED:
-            obj.approvals.all().delete()
+        # Comme sur le site : les validations déjà données sont gardées quand l'article est modifié.
 
     @admin.display(description="validations")
     def approvals_count(self, obj):

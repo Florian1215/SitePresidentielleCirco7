@@ -14,6 +14,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include("core.urls")),
     path("api/", include("blog.urls")),
+    path("api/", include("canva.urls")),
     # Aperçu des liens d'articles pour les robots des réseaux (nginx y renvoie /blog/<slug>)
     path("api/share/articles/<slug:slug>/", ArticleShareView.as_view(), name="article-share"),
     # Référencement (nginx envoie /robots.txt et /sitemap.xml ici)

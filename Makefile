@@ -22,6 +22,7 @@ all			:	$(NAME)
 $(NAME)		:	$(ENV_FILE)
 			$(COMPOSE) $(FLAGS) build backend
 			$(COMPOSE) $(FLAGS) build frontend
+			$(COMPOSE) $(FLAGS) build canva
 			$(COMPOSE) $(FLAGS) up --build $(SERVICE)
 
 .PHONY: prod

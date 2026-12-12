@@ -1,7 +1,8 @@
 # Environnement de DÉVELOPPEMENT : rechargement à chaud du frontend et du backend.
 #   Tout le site sur une seule URL : http://localhost:${DEV_FRONTEND_PORT:-4200}
 #     /api/, /admin/  → Django (runserver)      · le reste → Vite (React)
-#   Ports modifiables dans srcs/.env (DEV_FRONTEND_PORT, DEV_DB_PORT)
+#   Créateur de visuels (app « Canva ») : http://localhost:${DEV_CANVA_PORT:-4300}
+#   Ports modifiables dans srcs/.env (DEV_FRONTEND_PORT, DEV_CANVA_PORT, DEV_DB_PORT)
 name: presidentielle-dev
 
 services:
@@ -30,7 +31,7 @@ services:
       POSTGRES_HOST: db
       DJANGO_DEBUG: "1"
       DJANGO_ALLOWED_HOSTS: "*"
-      DJANGO_CSRF_TRUSTED_ORIGINS: "http://localhost:${DEV_FRONTEND_PORT:-4200},http://127.0.0.1:${DEV_FRONTEND_PORT:-4200}"
+      DJANGO_CSRF_TRUSTED_ORIGINS: "http://localhost:${DEV_FRONTEND_PORT:-4200},http://127.0.0.1:${DEV_FRONTEND_PORT:-4200},http://localhost:${DEV_CANVA_PORT:-4300}"
     depends_on:
       db:
         condition: service_healthy
@@ -77,7 +78,16 @@ services:
       # node_modules reste celui de l'image (binaires Linux), pas celui de la machine hôte
       - /app/node_modules
 
-  # Seul service exposé : répartit les requêtes entre Django et le frontend
+  # Créateur de visuels (app « Canva ») : application React à part, qui utilise l'API du site
+  canva:
+    build:
+      context: ./requirements/canva
+      target: dev
+    volumes:
+      - ./requirements/canva:/app
+      - /app/node_modules
+
+  # Seul service exposé : répartit les requêtes entre Django, le frontend et Canva
   nginx:
     build:
       context: ./requirements/nginx
@@ -85,8 +95,10 @@ services:
     depends_on:
       - backend
       - frontend
+      - canva
     ports:
       - "${DEV_FRONTEND_PORT:-4200}:80"
+      - "${DEV_CANVA_PORT:-4300}:81"
 
 volumes:
   db_data:

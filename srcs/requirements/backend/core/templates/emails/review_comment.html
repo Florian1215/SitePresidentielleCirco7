@@ -1,0 +1,15 @@
+{% extends "emails/base.html" %}
+{% block content %}
+<h1 style="margin:0 0 10px;font-family:'Config Titre','Arial Narrow',Impact,sans-serif;font-weight:800;font-size:30px;line-height:1.05;text-transform:uppercase;color:#4c0297;">
+  Nouveau commentaire
+</h1>
+<p style="margin:0 0 18px;font-size:17px;line-height:1.45;color:#4a4a4a;">
+  <strong style="color:#212320;">{{ commenter }}</strong> a laissé un commentaire de relecture sur votre article
+  «&nbsp;{{ article.title }}&nbsp;».
+</p>
+<div style="margin:0 0 24px;border-left:4px solid #f9c900;background:#ffffff;border-radius:0 8px 8px 0;padding:14px 16px;font-size:16px;line-height:1.5;color:#212320;white-space:pre-line;">{{ excerpt }}</div>
+<a class="btn" href="{{ url }}"
+   style="display:block;background:#d1271c;border:2px solid #d1271c;border-radius:10px;padding:15px 10px;text-align:center;font-size:16px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:#fffcf4;text-decoration:none;">
+  Voir le commentaire
+</a>
+{% endblock %}

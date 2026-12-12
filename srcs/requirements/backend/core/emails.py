@@ -13,6 +13,8 @@ déclenchée seulement une fois la transaction enregistrée (transaction.on_comm
                                  (tâche horaire core.tasks.sync_zetkin_activity)
   - inscriptions aux événements → récapitulatif à 18 h aux gestionnaires de chaque groupe d'action, à la fréquence
                                  choisie par le groupe (tâche core.tasks.send_signup_digests)
+  - commentaire de relecture    → email aux auteur·ices de l'article (sauf la personne qui commente)
+  - commentaire pris en compte  → email à la personne qui l'a écrit : elle peut relire l'article
 """
 import json
 import logging
@@ -214,3 +216,47 @@ def send_signup_digest(group, recipients, events, period_label):
                        preheader=f"{group.name} · {period_label}")
     for user in recipients:
         queue_email(user.email, full_name(user), subject, "\n\n".join(lines), html)
+
+
+def _comment_excerpt(text, limit=600):
+    text = text.strip()
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
+
+
+def notify_review_comment(comment, request=None):
+    """Nouveau commentaire de relecture : un email à chaque auteur·ice de l'article (compte créateur et
+    co-signataires), sauf la personne qui vient de commenter."""
+    article = comment.article
+    commenter = full_name(comment.author) if comment.author else "Quelqu'un"
+    url = f"{site_url(request)}/blog/{article.slug}#commentaires"
+    subject = f"Nouveau commentaire sur « {article.title} »"
+    excerpt = _comment_excerpt(comment.text)
+    text = (
+        f"{commenter} a laissé un commentaire de relecture sur votre article « {article.title} » :\n\n"
+        f"{excerpt}\n\nVoir le commentaire : {url}"
+    )
+    html = render_html("review_comment", request, subject=subject, commenter=commenter, article=article,
+                       excerpt=excerpt, url=url, preheader=f"{commenter} : {excerpt[:90]}")
+    signers = [article.author, *article.authors.all()]
+    recipients = _unique_emails(u for u in signers if u and u.is_active and u.email and u.pk != comment.author_id)
+    for user in recipients:
+        queue_email(user.email, full_name(user), subject, text, html)
+
+
+def notify_review_comment_done(comment, by, request=None):
+    """Commentaire marqué « pris en compte » : la personne qui l'a écrit est invitée à relire l'article."""
+    reviewer = comment.author
+    if reviewer is None or not reviewer.is_active or not reviewer.email or reviewer.pk == by.pk:
+        return
+    article = comment.article
+    who = full_name(by)
+    url = f"{site_url(request)}/blog/{article.slug}#commentaires"
+    subject = f"Votre commentaire sur « {article.title} » a été pris en compte"
+    excerpt = _comment_excerpt(comment.text)
+    text = (
+        f"{who}, auteur·ice de l'article « {article.title} », a pris en compte votre commentaire :\n\n"
+        f"{excerpt}\n\nRegardez si l'article vous convient maintenant : {url}"
+    )
+    html = render_html("review_comment_done", request, subject=subject, who=who, article=article,
+                       excerpt=excerpt, url=url, preheader="Regardez si l'article vous convient maintenant.")
+    queue_email(reviewer.email, full_name(reviewer), subject, text, html)

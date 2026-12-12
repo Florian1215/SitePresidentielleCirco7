@@ -18,13 +18,13 @@ const POSTER_SLUGS = ['securite-sociale', 'futur', 'ecologie', 'monde'];
  * (à droite pour la n° 2 dont le texte est à droite ; en haut pour les n° 3 et 4 dont le titre est en bas).
  */
 const POSTER_STYLES = [
-  { poster: 'top-[4%] left-0 w-[58%] -rotate-6 justify-start bg-violet', cta: 'bottom-[18px] left-[22px] translate-y-1.5' },
+  { poster: 'top-[4%] left-0 w-[58%] -rotate-6 justify-start bg-violet', cta: 'bottom-[18px] left-[22px] translate-y-1.5 max-[600px]:bottom-3 max-[600px]:left-3.5' },
   {
     poster: 'top-0 left-[34%] z-1 w-[58%] rotate-4 items-end justify-start bg-rouge text-right',
-    cta: 'right-[22px] bottom-[18px] translate-y-1.5',
+    cta: 'right-[22px] bottom-[18px] translate-y-1.5 max-[600px]:right-3.5 max-[600px]:bottom-3',
   },
-  { poster: 'top-[34%] left-[2%] z-2 w-[48%] rotate-3 justify-end bg-vert', cta: 'top-[18px] left-[22px] -translate-y-1.5' },
-  { poster: 'top-[38%] left-[51%] z-3 w-[48%] -rotate-4 justify-end bg-noir', cta: 'top-[18px] left-[22px] -translate-y-1.5' },
+  { poster: 'top-[34%] left-[2%] z-2 w-[48%] rotate-3 justify-end bg-vert', cta: 'top-[18px] left-[22px] -translate-y-1.5 max-[600px]:top-3 max-[600px]:left-3.5' },
+  { poster: 'top-[38%] left-[51%] z-3 w-[48%] -rotate-4 justify-end bg-noir', cta: 'top-[18px] left-[22px] -translate-y-1.5 max-[600px]:top-3 max-[600px]:left-3.5' },
 ];
 
 /** Mesure phare : coche dans un rond de la couleur de la partie. */
@@ -101,12 +101,12 @@ export default function Home() {
             {posters.map((p, i) => (
               <Link
                 key={p.slug + p.top}
-                className={`group absolute flex aspect-[3/4] cursor-pointer flex-col rounded-site p-[22px] font-titre leading-[0.95] text-creme uppercase no-underline shadow-[0_18px_40px_rgba(33,35,32,0.18)] transition-[rotate,translate,scale,box-shadow] duration-250 ease-bounce hover:z-10 hover:-translate-y-2.5 hover:scale-[1.04] hover:rotate-0 hover:shadow-[0_28px_50px_rgba(33,35,32,0.3)] focus-visible:z-10 focus-visible:-translate-y-2.5 focus-visible:scale-[1.04] focus-visible:rotate-0 focus-visible:shadow-[0_28px_50px_rgba(33,35,32,0.3)] focus-visible:outline-4 focus-visible:outline-offset-3 focus-visible:outline-jaune motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100 ${POSTER_STYLES[i].poster}`}
+                className={`group absolute flex aspect-[3/4] cursor-pointer flex-col gap-1.5 rounded-site p-[22px] font-titre max-[600px]:p-3.5 leading-[0.95] text-creme uppercase no-underline shadow-[0_18px_40px_rgba(33,35,32,0.18)] transition-[rotate,translate,scale,box-shadow] duration-250 ease-bounce hover:z-10 hover:-translate-y-2.5 hover:scale-[1.04] hover:rotate-0 hover:shadow-[0_28px_50px_rgba(33,35,32,0.3)] focus-visible:z-10 focus-visible:-translate-y-2.5 focus-visible:scale-[1.04] focus-visible:rotate-0 focus-visible:shadow-[0_28px_50px_rgba(33,35,32,0.3)] focus-visible:outline-4 focus-visible:outline-offset-3 focus-visible:outline-jaune motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100 ${POSTER_STYLES[i].poster}`}
                 to={{ pathname: '/programme', hash: p.slug }}
                 aria-label={i18n.f(t.posterAria, { title: p.top + ' ' + p.bottom })}
               >
-                <span className="text-[22px]">{p.top}</span>
-                <strong className="text-[clamp(28px,3.3vw,40px)] font-normal">{p.bottom}</strong>
+                <span className="text-[22px] min-[901px]:max-[1150px]:text-[18px] max-[600px]:text-[clamp(14px,4.4vw,20px)]">{p.top}</span>
+                <strong className="text-[clamp(28px,3.3vw,40px)] font-normal min-[901px]:max-[1150px]:text-[26px] max-[600px]:text-[clamp(18px,6vw,28px)]">{p.bottom}</strong>
                 <em
                   className={`absolute font-texte text-[13px] font-bold normal-case opacity-0 transition-[opacity,translate] duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 ${POSTER_STYLES[i].cta}`}
                   aria-hidden="true"

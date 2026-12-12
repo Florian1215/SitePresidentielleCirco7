@@ -1,0 +1,103 @@
+/* Créateur de visuels — charte 2027 (mêmes couleurs et polices que le site) */
+@import 'tailwindcss';
+
+@theme {
+  --font-titre: 'Config Titre', 'Arial Narrow', Impact, sans-serif;
+  --font-texte: 'Config', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Config', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-violet: #4c0297;
+  --color-violet-dark: #34016a;
+  --color-violet-vif: #7b13d6;
+  --color-rouge: #d1271c;
+  --color-rouge-dark: #a91e15;
+  --color-noir: #212320;
+  --color-creme: #fffcf4;
+  --color-texte: #4a4a4a;
+  --color-rose: #ffd2cf;
+  --color-rose-vif: #ed5fb1;
+  --color-lavande: #e5cbff;
+  --color-jaune: #f9c900;
+  --color-gris-clair: #f2f5f6;
+  --color-gris: #eaeaea;
+  --color-gris-moyen: #a8a8a8;
+  --color-vert: #2e9959;
+  --color-bleu: #3885f4;
+  --color-espace: #e9eaf0;
+}
+
+/* Config Variable : axes graisse (100–900), largeur (50–100 %) — fichiers du site, servis sous /site/ */
+@font-face {
+  font-family: 'Config';
+  src: url('/site/fonts/config-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 50% 100%;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Config Titre';
+  src: url('/site/fonts/config-condensed-extrabold.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--color-creme);
+    color: var(--color-noir);
+    font-family: var(--font-texte);
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-violet-vif);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] border-2 border-transparent bg-violet px-4 py-2.5 text-[14px] font-bold whitespace-nowrap text-creme transition-colors hover:bg-violet-dark disabled:cursor-not-allowed disabled:opacity-55;
+  }
+  .btn-rouge {
+    @apply bg-rouge hover:bg-rouge-dark;
+  }
+  .btn-ghost {
+    @apply border-gris bg-white text-noir hover:border-violet hover:bg-lavande/40 hover:text-violet;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-[13px];
+  }
+  .field {
+    @apply w-full rounded-[10px] border border-gris-moyen bg-white px-3 py-2 text-[14px] text-noir outline-none focus:border-violet focus:ring-3 focus:ring-lavande;
+  }
+  .label {
+    @apply mb-1.5 block text-[11px] font-bold tracking-[.06em] text-texte uppercase;
+  }
+  .panel-title {
+    @apply m-0 mb-3 text-[16px] font-extrabold text-noir;
+  }
+  .tool-btn {
+    @apply inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border-0 bg-transparent px-2 text-[13px] font-bold text-noir transition-colors hover:bg-gris-clair disabled:opacity-40 aria-pressed:bg-lavande aria-pressed:text-violet aria-expanded:bg-lavande aria-expanded:text-violet;
+  }
+  .sep {
+    @apply mx-1 h-6 w-px shrink-0 bg-gris;
+  }
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #c8c8d0 transparent;
+  }
+  input[type='range'] {
+    accent-color: var(--color-violet-vif);
+  }
+}

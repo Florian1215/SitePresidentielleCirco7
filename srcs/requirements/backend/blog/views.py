@@ -7,6 +7,8 @@ from rest_framework.response import Response
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.views import APIView
 
+from core.emails import notify_review_comment, notify_review_comment_done
+
 from .models import Article, ArticleComment, Category, CollectiveAuthor
 from .permissions import ArticlePermission, CategoryPermission, CollectiveAuthorPermission, can_publish_now
 from .serializers import (
@@ -138,7 +140,8 @@ class ArticleViewSet(viewsets.ModelViewSet):
                             status=status.HTTP_403_FORBIDDEN)
         serializer = ArticleCommentSerializer(data=request.data, context=context)
         serializer.is_valid(raise_exception=True)
-        serializer.save(article=article, author=request.user)
+        comment = serializer.save(article=article, author=request.user)
+        notify_review_comment(comment, request)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["patch", "delete"], permission_classes=[IsAuthenticated],
@@ -159,8 +162,11 @@ class ArticleViewSet(viewsets.ModelViewSet):
         new_status = request.data.get("status")
         if new_status not in ArticleComment.Status.values:
             return Response({"detail": "Statut inconnu."}, status=status.HTTP_400_BAD_REQUEST)
+        was_done = comment.status == ArticleComment.Status.DONE
         comment.status = new_status
         comment.save(update_fields=["status", "updated_at"])
+        if new_status == ArticleComment.Status.DONE and not was_done:
+            notify_review_comment_done(comment, request.user, request)
         return Response(ArticleCommentSerializer(comment, context=context).data)
 
 

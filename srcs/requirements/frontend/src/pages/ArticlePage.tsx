@@ -54,11 +54,16 @@ export default function ArticlePage() {
     /** Commentaires de relecture : pour qui peut les voir, sur un article pas encore publié (ou déjà commenté). */
     const showComments = a.comments_count !== null && (a.status !== 'published' || a.comments_count > 0);
     const cover = !!a.cover_image;
-    /** « Partager » : comptes connectés, article publié (un lien vers un brouillon ne s'ouvrirait pas). */
-    const canShare = isLoggedIn && a.status === 'published';
+    /** « Partager » : comptes connectés, article publié ; à valider, aperçu des visuels seulement (pas de lien). */
+    const canShare = isLoggedIn && (a.status === 'published' || a.status === 'pending');
+    /** Article à valider : cadre jaune en pointillés tout autour plutôt qu'une étiquette. */
+    const pending = a.status === 'pending';
     return (
       // Langue de l'article : lecteurs d'écran, césure, traduction automatique du navigateur
-      <article lang={a.language}>
+      <article
+        lang={a.language}
+        className={pending ? 'outline-[6px] -outline-offset-[6px] outline-dashed outline-jaune' : undefined}
+      >
         {/* En-tête : sans image, simple bandeau ; avec image, l'image en fond qui se fond vers le texte */}
         <header
           className={`relative pt-[clamp(48px,7vw,88px)] pb-[clamp(24px,4vw,40px)] ${cover ? 'pt-[calc(var(--cover-h)-110px)]!' : ''}`}
@@ -82,7 +87,7 @@ export default function ArticlePage() {
             </Link>
             <div className="mb-3 flex gap-2">
               {a.status === 'draft' && <span className="badge badge-draft">Brouillon — non publié</span>}
-              {a.status === 'pending' && <span className="badge badge-pending">À valider — non publié</span>}
+              {pending && <span className="sr-only">À valider — non publié</span>}
               {a.category_detail && (
                 <Link className="badge no-underline" to={`/blog?category=${encodeURIComponent(a.category_detail.slug)}`}>
                   {a.category_detail.name}
